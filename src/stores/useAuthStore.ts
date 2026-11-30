@@ -3,7 +3,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { User } from '@/types';
 import type { Persona } from '@/lib/persona';
 import { localSafeStorage } from '@/lib/ssr-storage';
-import { JOINED_ONLY_COMPANY, demoCompany } from '@/data/companies';
+import { DEMO_COMPANIES, JOINED_ONLY_COMPANY, demoCompany } from '@/data/companies';
+import { COMPANIES, USERS } from '@/mocks/poc/adminFixtures';
 import { DOC_ADMIN_EMAIL } from '@/data/test-accounts';
 
 /**
@@ -104,11 +105,55 @@ export const POC_EXTRA_ACCOUNTS: { role: PocRole; user: User }[] = [
   },
 ];
 
-/** 이메일이 데모 계정과 정확히 같으면 그 계정, 아니면 역할의 기본 계정 */
+/** 회원 목록(관리 › 회원 관리)의 그 이메일 — 가입 · 승인 · 정지가 반영된 지금 값 */
+const memberOf = (email: string) => USERS.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+/** 그 기업에 PPA 계약 설비가 있는지 — 화면 구분(PPA 가 있으면 청구서 · 운전 일정 쪽 화면) */
+const hasPpaUnit = (companyId: number) => DEMO_COMPANIES.some((c) => c.id === companyId && c.units.some((u) => u.kind === 'ONSITE'));
+
+/**
+ * 로그인할 수 없는 계정이면 그 이유 — 가입 승인 대기 · 정지(회원 또는 소속 기업). 들어갈 수 있으면 null.
+ * 회원 목록에 없는 이메일은 막지 않는다(데모 기본 계정으로 들어간다)
+ */
+export function loginBlockOf(email: string): string | null {
+  const m = memberOf(email);
+  if (!m) return null;
+  const company = COMPANIES.find((c) => c.id === m.companyId);
+  if (m.status === 'PENDING' || company?.status === 'PENDING') return '가입 승인 대기 중인 계정입니다';
+  if (m.status !== 'ACTIVE' || (company && company.status !== 'ACTIVE')) return '정지된 계정입니다';
+  return null;
+}
+
+/** 회원 목록의 사람으로 로그인 계정을 만든다 — 테스트 계정에 없는 회원(새로 가입해 승인된 사람 포함)도 자기 기업으로 들어가게 */
+function accountOfMember(email: string): { role: PocRole; user: User } | undefined {
+  const m = memberOf(email);
+  if (!m) return undefined;
+  const role: PocRole = m.accountType === 'ADMIN' ? 'admin' : hasPpaUnit(m.companyId) ? 'generator' : 'consumer';
+  const company = COMPANIES.find((c) => c.id === m.companyId);
+  return {
+    role,
+    user: {
+      ...POC_USERS[role],
+      id: m.id,
+      email: m.email,
+      name: m.name,
+      phone: m.phone,
+      department: m.department,
+      companyId: m.companyId,
+      companyName: m.companyName,
+      companyAddress: company?.address ?? '',
+    } as User,
+  };
+}
+
+/** 이메일로 로그인 계정 — ① 테스트 계정 ② 역할 기본 계정의 이메일 ③ 회원 목록의 사람 ④ 모르는 이메일은 역할 기본 계정 */
 export function accountFromEmail(email: string): { role: PocRole; user: User } {
   const e = email.trim().toLowerCase();
   const extra = POC_EXTRA_ACCOUNTS.find((a) => a.user.email === e);
   if (extra) return extra;
+  const base = (Object.keys(POC_USERS) as PocRole[]).find((r) => POC_USERS[r].email === e);
+  if (base) return { role: base, user: POC_USERS[base] };
+  const member = accountOfMember(e);
+  if (member) return member;
   const role = roleFromEmail(e);
   return { role, user: POC_USERS[role] };
 }
@@ -118,6 +163,10 @@ export function roleFromEmail(email: string): PocRole {
   const e = email.trim().toLowerCase();
   const extra = POC_EXTRA_ACCOUNTS.find((a) => a.user.email === e);
   if (extra) return extra.role;
+  const base = (Object.keys(POC_USERS) as PocRole[]).find((r) => POC_USERS[r].email === e);
+  if (base) return base;
+  const member = accountOfMember(e);
+  if (member) return member.role;
   if (e.startsWith('admin')) return 'admin';
   if (e.startsWith('operator') || e.startsWith('generator')) return 'generator';
   return 'consumer';

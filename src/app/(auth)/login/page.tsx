@@ -11,7 +11,8 @@ import { Input } from '@/components/ui/Input';
 import { PasswordInput } from '@/components/ui/Input/PasswordInput';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { useAuthStore, roleFromEmail, type PocRole } from '@/stores/useAuthStore';
+import { useAuthStore, loginBlockOf, roleFromEmail, type PocRole } from '@/stores/useAuthStore';
+import { useToastStore } from '@/stores/useToastStore';
 import { DEMO_SHORTCUTS, useAltDigit } from '@/lib/demo-shortcuts';
 import { PERSONA_HOME } from '@/lib/persona';
 import { cn } from '@/lib/utils';
@@ -36,12 +37,15 @@ const TONE: Record<TestAccount['tone'], string> = {
   amber: 'hover:border-amber-400/60 hover:bg-amber-500/10 text-amber-300',
   sky: 'hover:border-sky-400/60 hover:bg-sky-500/10 text-sky-300',
   violet: 'hover:border-violet-400/60 hover:bg-violet-500/10 text-violet-300',
+  rose: 'hover:border-rose-400/60 hover:bg-rose-500/10 text-rose-300',
 };
-/** 묶음 — 기업 관리자 넷은 두 칸 두 줄, 관리자 둘과 기업 회원 하나는 세 칸 한 줄 */
-const ACCOUNT_ROWS: { title: string; cols: string; accounts: TestAccount[] }[] = [
-  { title: '기업 관리자', cols: 'grid-cols-2', accounts: TEST_ACCOUNTS.filter((a) => a.group === '기업 관리자') },
-  { title: '관리자 · 기업 회원', cols: 'grid-cols-3', accounts: TEST_ACCOUNTS.filter((a) => a.group !== '기업 관리자') },
-];
+/** 묶음 — 계정 유형마다. 한 줄에 계정 하나(글자가 잘리지 않게, 2026-11-30 사용자: 잘 보이게 나열) */
+const ACCOUNT_ROWS: { title: string; accounts: TestAccount[] }[] = (
+  ['기업 관리자', '기업 회원', '관리자', '로그인 불가'] as const
+).map((title) => ({
+  title,
+  accounts: TEST_ACCOUNTS.filter((a) => a.group === title),
+}));
 
 export default function LoginPage() {
   return (
@@ -55,6 +59,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const loginAs = useAuthStore((s) => s.loginAs);
+  const addToast = useToastStore((s) => s.add);
   const [remember, setRemember] = useState(true);
   // 테스트 계정 구역 — 들어올 때마다 숨김, Alt + 1 로 보이고 숨긴다(나중에 뺄 구역, 2026-11-24). 숨기면 화면에 아무 흔적도 남지 않는다.
   // 펼친 상태를 기억하지 않는다 — 처음 들어온 사람에게 관리자 · 기업 계정이 보이지 않게(2026-11-30 사용자)
@@ -83,84 +88,117 @@ function LoginForm() {
   }
 
   function onSubmit(data: LoginFormData) {
+    // 가입 승인 대기 · 정지된 계정은 들어갈 수 없다 — 회원 목록의 지금 상태로 본다
+    const block = loginBlockOf(data.email ?? '');
+    if (block) {
+      addToast('error', block);
+      return;
+    }
     enter(roleFromEmail(data.email ?? ''), data.email);
   }
 
   return (
     <div className="animate-[fadeIn_400ms_ease-out]">
       <div className="mb-10 text-center">
-        <Image src="/images/logo.png" alt="ESG 에너지 플랫폼" width={160} height={40} className="mx-auto mb-3" priority />
+        <Image
+          src="/images/logo.png"
+          alt="ESG 에너지 플랫폼"
+          width={160}
+          height={40}
+          className="mx-auto mb-3"
+          priority
+        />
         <h1 className="text-2xl font-bold text-white">ESG 에너지 플랫폼</h1>
       </div>
 
-      <div className="rounded-2xl bg-[#0d1520]/80 ring-1 ring-white/[0.08] backdrop-blur-sm p-8 shadow-elevation-4">
-        <h2 className="text-lg font-semibold text-white mb-1">로그인</h2>
-        <p className="text-sm text-slate-400 mb-6">계정에 로그인하여 시작하세요</p>
+      {/* 로그인 카드와 테스트 계정 — 넓은 화면에서는 테스트 계정이 카드 오른쪽에 나란히(화면을 내리지 않아도 보이게, 2026-11-30 사용자), 좁으면 카드 아래.
+          펼치면 둘을 한 줄로 놓고 가운데로 맞춘다(카드 28rem + 간격 1rem + 계정 36rem = 65rem). 계정 칸 안은 묶음을 두 줄로 */}
+      <div className={cn(testOpen && 'xl:flex xl:w-[65rem] xl:-translate-x-[18.5rem] xl:items-start xl:gap-4')}>
+        <div className="rounded-2xl bg-[#0d1520]/80 ring-1 ring-white/[0.08] backdrop-blur-sm p-8 shadow-elevation-4 xl:w-[28rem] xl:shrink-0">
+          <h2 className="text-lg font-semibold text-white mb-1">로그인</h2>
+          <p className="text-sm text-slate-400 mb-6">계정에 로그인하여 시작하세요</p>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <Input label="이메일" type="text" placeholder="name@company.com" autoComplete="email" {...register('email')} />
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-accent">비밀번호</label>
-            <PasswordInput placeholder="비밀번호를 입력하세요" autoComplete="current-password" {...register('password')} />
-          </div>
-
-          <div className="flex items-center justify-between">
-            <Checkbox label="로그인 상태 유지" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-          </div>
-
-          <Button type="submit" className="w-full" size="lg">
-            로그인
-          </Button>
-        </form>
-
-        {/* 테스트 계정 — Alt + 1 로 숨기고 보인다. 숨기면 구분선까지 같이 사라진다 */}
-        <div className={cn('mt-6 flex items-center gap-3', !testOpen && 'hidden')}>
-          <div className="flex-1 border-t border-white/[0.06]" />
-          <span className="text-sm font-medium text-white">테스트 계정</span>
-          <div className="flex-1 border-t border-white/[0.06]" />
-        </div>
-        {/* 지금 어느 데이터인지 — 관리자 계정으로 들어갈 때 정해지고 기업 계정으로 바꿔도 그대로다 */}
-        <p className={cn('mt-3 text-center text-xs font-medium text-white', !testOpen && 'hidden')}>지금 데이터 · {DEMO_MODE_LABEL[mode]}</p>
-
-        <div className={cn('mt-4 space-y-4', !testOpen && 'hidden')}>
-          {ACCOUNT_ROWS.map((row) => (
-            <div key={row.title}>
-              <p className="mb-2 text-xs font-semibold text-white">{row.title}</p>
-              <div className={cn('grid gap-2', row.cols)}>
-                {row.accounts.map(({ what, company, email, kind, tone }) => {
-                  const Icon = ACCOUNT_ICON[kind];
-                  return (
-                    <button
-                      key={email}
-                      type="button"
-                      onClick={() => {
-                        setValue('email', email, { shouldDirty: true });
-                        setFocus('password');
-                      }}
-                      className={cn(
-                        'flex items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 text-left transition-all duration-150 active:scale-95',
-                        TONE[tone],
-                      )}
-                    >
-                      <Icon size={18} className="shrink-0" />
-                      <span className="flex min-w-0 flex-col leading-tight">
-                        <span className="truncate text-xs font-semibold text-white">{what}</span>
-                        <span className="truncate text-xs font-normal text-white">{company}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <Input
+              label="이메일"
+              type="text"
+              placeholder="name@company.com"
+              autoComplete="email"
+              {...register('email')}
+            />
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-accent">비밀번호</label>
+              <PasswordInput
+                placeholder="비밀번호를 입력하세요"
+                autoComplete="current-password"
+                {...register('password')}
+              />
             </div>
-          ))}
+
+            <div className="flex items-center justify-between">
+              <Checkbox label="로그인 상태 유지" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            </div>
+
+            <Button type="submit" className="w-full" size="lg">
+              로그인
+            </Button>
+          </form>
+
+          {/* 회원가입 — 흐린 회색 · 어두운 파랑이라 잘 안 보였다. 문장은 흰색, 링크는 밝은 파랑 굵게 + 밑줄(2026-11-24 사용자) */}
+          <p className="mt-6 text-center text-sm text-white">
+            계정이 없으신가요?{' '}
+            <Link
+              href="/signup"
+              className="font-semibold text-sky-300 underline underline-offset-4 hover:text-sky-200 transition-colors"
+            >
+              회원가입
+            </Link>
+          </p>
         </div>
-        {/* 회원가입 — 흐린 회색 · 어두운 파랑이라 잘 안 보였다. 문장은 흰색, 링크는 밝은 파랑 굵게 + 밑줄(2026-11-24 사용자) */}
-        <p className="mt-6 text-center text-sm text-white">
-          계정이 없으신가요?{' '}
-          <Link href="/signup" className="font-semibold text-sky-300 underline underline-offset-4 hover:text-sky-200 transition-colors">
-            회원가입
-          </Link>
-        </p>
+
+        {/* 테스트 계정 — Alt + 1 로 숨기고 보인다. 숨기면 화면에 아무 흔적도 남지 않는다 */}
+        <div
+          className={cn(
+            'mt-4 rounded-2xl bg-[#0d1520]/80 p-6 ring-1 ring-white/[0.08] backdrop-blur-sm shadow-elevation-4 xl:mt-0 xl:w-[36rem]',
+            !testOpen && 'hidden',
+          )}
+        >
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-semibold text-white">테스트 계정</h2>
+            {/* 지금 어느 데이터인지 — 관리자 계정으로 들어갈 때 정해지고 기업 계정으로 바꿔도 그대로다 */}
+            <p className="text-xs font-medium text-white">지금 데이터 · {DEMO_MODE_LABEL[mode]}</p>
+          </div>
+          <div className="mt-4 space-y-4 xl:columns-2 xl:gap-5 xl:space-y-0">
+            {ACCOUNT_ROWS.map((row) => (
+              <div key={row.title} className="break-inside-avoid xl:mb-4">
+                <p className="mb-2 text-xs font-semibold text-white">{row.title}</p>
+                <div className="space-y-1.5">
+                  {row.accounts.map(({ what, company, email, kind, tone }) => {
+                    const Icon = ACCOUNT_ICON[kind];
+                    return (
+                      <button
+                        key={email}
+                        type="button"
+                        onClick={() => {
+                          setValue('email', email, { shouldDirty: true });
+                          setFocus('password');
+                        }}
+                        className={cn(
+                          'flex w-full items-center gap-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-left transition-all duration-150 active:scale-[0.98]',
+                          TONE[tone],
+                        )}
+                      >
+                        <Icon size={18} className="shrink-0" />
+                        <span className="text-sm font-semibold text-white">{what}</span>
+                        <span className="ml-auto text-xs font-normal text-white">{company}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       <p className="mt-6 text-center text-xs text-slate-300">&copy; 2025 에너지 플랫폼. All rights reserved.</p>
