@@ -28,7 +28,7 @@ const kw = (n: number) => `${n} kW`;
 const lastAt = (events?: { at: string }[], fallback = '') => (events?.length ? events[events.length - 1]!.at : fallback);
 const SIGNED_NEW_DAYS = 7;
 
-/** 거래 — 신청 · 조건 확정 / 조건 변경 · 전자서명 · 승인(신규만) · 반려 */
+/** 거래 — 신청 · 조건 확정 / 조건 변경 · 서명 요청(동의 직후부터) · 승인(신규만) · 반려. 미팅 확정은 항목표에 없어 알림이 없다 */
 function fromRequest(r: TradeRequest, contracts: Contract[]): Omit<GenNotif, 'id'>[] {
   const pre = r.kind === 'ONSITE' ? 'TRADING_PPA_' : 'TRADING_SELF_';
   const co = r.consumerCompanyName;
@@ -47,8 +47,12 @@ function fromRequest(r: TradeRequest, contracts: Contract[]): Omit<GenNotif, 'id
   }
   if (r.status === 'APPROVED') {
     const c = contracts.find((x) => x.id === r.contractId);
-    if (!c || c.signedByGenerator === c.signedByConsumer) return []; // 한쪽만 서명했을 때 — 서명 안 한 쪽에 서명 요청
-    const [from, to] = c.signedByGenerator ? ['관리자', co] : [co, '관리자'];
+    if (!c || (c.signedByGenerator && c.signedByConsumer)) return [];
+    // 서명 요청 — 항목표대로 '조건 동의 뒤 서명할 차례가 됨'. 전에는 한쪽이 서명한 뒤에만 가서, 동의한 직후에는 상대가 서명할 차례인 줄 몰랐다(2026-11-30 사용자)
+    //  아무도 서명 전: 동의한 쪽 → 조건을 확정했던 쪽 / 한쪽만 서명: 서명한 쪽 → 아직 안 한 쪽
+    const agreedByCompany = (r.termsConfirmedBy ?? 'spc') === 'spc';
+    const fromAdmin = c.signedByGenerator ? true : c.signedByConsumer ? false : !agreedByCompany;
+    const [from, to] = fromAdmin ? ['관리자', co] : [co, '관리자'];
     return [{ ...base, type: `${pre}SIGN`, message: `${from} → ${to} : ${kw(r.capacityKw)} 전자서명, 확인` }];
   }
   if (r.status === 'SIGNED') {

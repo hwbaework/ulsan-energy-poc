@@ -73,13 +73,18 @@ export function TermsInfo({ x, edit, showChanges }: { x: TradeRequest | Contract
       )}
       {/* 맨 아래 — 미팅일 · 담당자 */}
       {edit?.meetDate ?? (x.surveyDate ? <Info label={'status' in x && x.status === 'SUBMITTED' ? '미팅 희망일' : '미팅일'} value={x.surveyDate} className="col-span-3" /> : null)}
-      {edit?.contact ?? (x.contact && (
-        <>
-          <Info label="담당자" value={x.contact.name} />
-          <Info label="연락처" value={x.contact.phone} />
-          <Info label="이메일" value={x.contact.email} />
-        </>
-      ))}
+      {/* 담당자 세 칸은 항상 맨 아래 한 줄 — 위 칸 수에 따라 이름이 윗줄로 올라가지 않게(거래 신청 화면과 같은 배치, 2026-11-30 사용자) */}
+      {(edit?.contact || x.contact) && (
+        <div className="col-span-full grid grid-cols-3 gap-4">
+          {edit?.contact ?? (
+            <>
+              <Info label="담당자" value={x.contact!.name} />
+              <Info label="연락처" value={x.contact!.phone} />
+              <Info label="이메일" value={x.contact!.email} />
+            </>
+          )}
+        </div>
+      )}
     </>
   );
 }
