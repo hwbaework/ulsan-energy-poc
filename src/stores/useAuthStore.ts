@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { User } from '@/types';
 import type { Persona } from '@/lib/persona';
 import { localSafeStorage } from '@/lib/ssr-storage';
-import { demoCompany } from '@/data/companies';
+import { JOINED_ONLY_COMPANY, demoCompany } from '@/data/companies';
 import { DOC_ADMIN_EMAIL } from '@/data/test-accounts';
 
 /**
@@ -60,7 +60,7 @@ export const POC_USERS: Record<PocRole, User> = {
 /**
  * 계정 유형이 다른 데모 계정 — 기업 회원(관리자는 하나라 따로 없음). 회원 목록(adminFixtures USERS)의 같은 이메일과 짝(2026-11-24)
  * 기업 회원 — 한길 최한길, 한일튜브 김한일
- * 테스트 기업 — 가입만 하고 계약이 없는 기업의 기업 관리자(김테스트). 새로 가입한 기업이 보는 화면 확인용
+ * 계약 없는 기업(data/companies JOINED_ONLY_COMPANY) — 가입만 하고 계약이 없는 기업의 기업 관리자. 새로 가입한 기업이 보는 화면 확인용
  */
 export const POC_EXTRA_ACCOUNTS: { role: PocRole; user: User }[] = [
   // 화면설계서용 관리자 — 모든 경우 · 알림까지 있는 데이터를 보는 관리자(2026-11-30 사용자). 사람은 운영용 관리자와 같다
@@ -78,13 +78,13 @@ export const POC_EXTRA_ACCOUNTS: { role: PocRole; user: User }[] = [
     user: {
       ...POC_USERS.consumer,
       id: 9,
-      email: 'test@test.com',
-      name: '김테스트',
+      email: JOINED_ONLY_COMPANY.email,
+      name: JOINED_ONLY_COMPANY.manager,
       phone: '010-8000-0009',
       department: '관리부',
-      companyId: 8,
-      companyName: '테스트 기업',
-      companyAddress: '울산 남구 처용로 8',
+      companyId: JOINED_ONLY_COMPANY.id,
+      companyName: JOINED_ONLY_COMPANY.name,
+      companyAddress: JOINED_ONLY_COMPANY.address,
     } as User,
   },
   // 미포테크 — PPA 계약만 있는 기업의 기업 관리자(오세진). 계약이 하나(PPA)뿐인 기업이 보는 화면 확인용(2026-11-24 사용자)

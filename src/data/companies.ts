@@ -36,6 +36,27 @@ export const DEMO_COMPANIES: DemoCompany[] = [
   { id: 9, name: '미포테크', address: '울산 남구 여천로 120', plantId: 17516, latitude: 35.5108, longitude: 129.3415, units: [{ kind: 'ONSITE', capacityKw: 100 }], demo: true },
 ];
 
+/**
+ * 계약이 없는 기업 — 울산미포 산업단지에 있고 방금 가입해서 아직 신청을 하지 않은 기업. 새로 가입한 기업이 처음 보는 화면을 확인한다.
+ * 가입에서 계약까지의 단계가 기업 셋으로 차례대로 보인다 — 부곡정밀(가입 신청 · 승인 전) → 여천테크(승인됨 · 직원 가입 신청 중 · 계약 없음) → 미포테크 등(계약 있음).
+ * 발전소 · 계약이 없어 위 기준표(DEMO_COMPANIES)에는 넣지 않는다. 미포테크와 함께 운영용 · 화면설계서용 모두에 '있는 기업'으로 나온다(2026-11-30 사용자).
+ */
+export const JOINED_ONLY_COMPANY = {
+  id: 8,
+  name: '여천테크',
+  address: '울산 남구 처용로 8',
+  email: 'info@yeocheontech.co.kr',
+  manager: '서지훈',
+  /** 가입을 신청하고 승인을 기다리는 직원(기업 회원) — 기업은 승인됐고 직원이 추가로 신청하는 중 */
+  pendingMember: { name: '문지호', email: 'moon@yeocheontech.co.kr' },
+} as const;
+
+/**
+ * 가입을 신청하고 아직 승인되지 않은 기업 — 기업 관리 › 가입 검토에 뜨는 기업과 그 기업 관리자(승인 대기).
+ * 승인 전이라 로그인 · 거래 신청은 할 수 없다. 계정 유형 · 상태의 모든 경우를 갖추려고 둔다(2026-11-30 사용자)
+ */
+export const PENDING_SIGNUP_COMPANY = { id: 10, name: '부곡정밀', address: '울산 남구 부곡로 45', email: 'han@bugokpm.co.kr', manager: '한승우' } as const;
+
 /** 실제 대상 기업 5곳(데모 기업 빼고) */
 export const REAL_COMPANIES = DEMO_COMPANIES.filter((c) => !c.demo);
 

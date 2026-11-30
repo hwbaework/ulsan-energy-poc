@@ -4,6 +4,7 @@
  * 무료진단: 최근 진단 1건 + 새로 제출하면 메모리에 쌓인다(새로고침 시 초기화).
  */
 import { registerMock } from './registry';
+import { demoStorage } from '@/lib/ssr-storage';
 import type { Consultation, Diagnosis } from '@/types/consultation';
 import { calc, defaultSimInput, type SimInput } from '@/lib/solar-sim';
 
@@ -176,7 +177,7 @@ const DIAGNOSES: Diagnosis[] = [
 const STORE_KEY = 'ulsan-consulting-poc-v8'; // v8 — 발전사업자 기록 회사를 한일튜브(id 4)로
 if (typeof window !== 'undefined') {
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(STORE_KEY) ?? 'null');
+    const saved = JSON.parse(demoStorage.get(STORE_KEY) ?? 'null');
     if (saved && Array.isArray(saved.c) && Array.isArray(saved.d)) {
       CONSULTATIONS.splice(0, CONSULTATIONS.length, ...saved.c);
       DIAGNOSES.splice(0, DIAGNOSES.length, ...saved.d);
@@ -187,7 +188,7 @@ if (typeof window !== 'undefined') {
 }
 function persist() {
   try {
-    window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ c: CONSULTATIONS, d: DIAGNOSES }));
+    demoStorage.set(STORE_KEY, JSON.stringify({ c: CONSULTATIONS, d: DIAGNOSES }));
   } catch {
     /* 저장 실패는 무시 — 메모리에는 남는다 */
   }

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { byMode } from '@/lib/demo-mode';
 import { DOC_FILE } from '@/data/documents';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -73,7 +74,7 @@ export const useCompanyChangeStore = create<State>()(
   persist(
     (set, get) => ({
       version: SEED_VERSION,
-      requests: SEED,
+      requests: byMode<CompanyChangeRequest[]>([], SEED), // 검토 대기 샘플은 화면설계서용에만
       request: (r) =>
         set({ requests: [{ ...r, id: get().requests.reduce((m, x) => Math.max(m, x.id), 0) + 1, status: 'PENDING' }, ...get().requests] }),
       approve: (id, at) => set({ requests: get().requests.map((x) => (x.id === id ? { ...x, status: 'APPROVED', decidedAt: at } : x)) }),

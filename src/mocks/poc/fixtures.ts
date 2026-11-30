@@ -3,12 +3,14 @@
  * 나머지 엔드포인트는 라우터의 기본 빈 응답으로 처리된다.
  */
 import { registerMock, pageOf } from './registry';
+import { demoStorage } from '@/lib/ssr-storage';
 import { NOTIFICATION_CATALOG, notifPathOf, notifResolveNameOf, type NotifAccount } from '@/lib/notification-catalog';
 import { getPersona } from '@/lib/persona';
 import { LASEE_PLANTS } from '@/constants/plant-mapping';
-import { DEMO_COMPANIES, KW, demoCapacityKw, demoCompany } from '@/data/companies';
+import { DEMO_COMPANIES, JOINED_ONLY_COMPANY, KW, PENDING_SIGNUP_COMPANY, demoCapacityKw, demoCompany } from '@/data/companies';
 import { DX_SENSORS } from '@/lib/dx';
 import { ENERGY_SETTINGS_SEED } from '@/data/energy-settings';
+import { isDocMode } from '@/lib/demo-mode';
 import { dayIndexOf, plantHourlyKw, weatherFactor } from '@/lib/generation';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { LaseeMonitoringPlant } from '@/api/monitoring/monitoring';
@@ -316,8 +318,8 @@ const NOTIFICATION_MESSAGE: Record<string, string> = {
   EDATA_CANCEL: '한길 — 한일튜브 자가소비 태양광 발전량',
   EDATA_SALE_END: '용인금속 — 태양광 발전량, 금월 말일까지 이용',
   EDATA_PAYOUT: '2026-09 이용 대금 — 정산 계좌로 지급', // 정산 화면이 처음 여는 달(2026-10-15 정산 = 2026-09 이용분)과 같게
-  SIGNUP_COMPANY: '용인금속 박용인 — 기업 관리자',
-  SIGNUP_MEMBER: '한일튜브 이설비 — 기업 회원',
+  SIGNUP_COMPANY: `${PENDING_SIGNUP_COMPANY.name} ${PENDING_SIGNUP_COMPANY.manager} — 기업 관리자`,
+  SIGNUP_MEMBER: `${JOINED_ONLY_COMPANY.name} ${JOINED_ONLY_COMPANY.pendingMember.name} — 기업 회원`,
   COMPANY_CHANGE: '한길 — 종목 변경, 새 사업자등록증 첨부',
 };
 /** 누르면 그 건의 상세로 — 목록 주소(notifPathOf) 뒤에 붙인다. 데모 줄의 id(useTradingPocStore) */
@@ -391,8 +393,9 @@ const myNotifications = () => {
     if (path === null) return false;
     return account !== 'admin' || canReadMenuPath(roles, path);
   };
-  // 1. 항목표 샘플 — 거래 · 변경 · 해지는 빼고(아래 2에서 데모 건마다), 발전사업자는 한일튜브 정산 쪽만
-  const sample = [...NOTIFICATIONS, ...RESOLVE_NOTIFICATIONS].filter((n) => !GENERATED_KEYS.has(n.type) && allowed(n.type))
+  // 1. 항목표 샘플 — 거래 · 변경 · 해지는 빼고(아래 2에서 데모 건마다), 발전사업자는 한일튜브 정산 쪽만.
+  //    종류별 샘플 알림은 화면설계서용에만 — 운영용은 실제 데이터에서 생긴 알림(2 · 3)만 받는다(lib/demo-mode)
+  const sample = (isDocMode() ? [...NOTIFICATIONS, ...RESOLVE_NOTIFICATIONS] : []).filter((n) => !GENERATED_KEYS.has(n.type) && allowed(n.type))
     .filter((n) => account !== 'generator' || !RE100_KEYS.has(n.type) || !!GENERATOR_BILLING[n.type])
     .map((n) => (account === 'generator' && GENERATOR_BILLING[n.type] ? { ...n, ...GENERATOR_BILLING[n.type] } : n));
   // 2. 거래 · 변경 · 해지 — 데모 건마다 하나씩(목록의 줄과 1:1). 받는 쪽에만 — 내가 보낸 일은 내 알림에 오지 않는다(2026-11-19 사용자, 메일도 같음)
@@ -465,7 +468,7 @@ const ENERGY_KEY = 'ulsan-energy-settings-v2'; // v2 — 예전 배출계수 0.4
 let ENERGY: Record<string, string> = { ...ENERGY_SETTINGS_SEED };
 if (typeof window !== 'undefined') {
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(ENERGY_KEY) ?? 'null');
+    const saved = JSON.parse(demoStorage.get(ENERGY_KEY) ?? 'null');
     if (saved && typeof saved === 'object') ENERGY = { ...ENERGY, ...saved };
     if (ENERGY.PPA_ON_TIME === '06:00') ENERGY.PPA_ON_TIME = '10:00'; // 2026-10-13 ON 시각 06 → 10
     if (ENERGY.PPA_OFF_START === '18:00') ENERGY.PPA_OFF_START = '17:00'; // 2026-10-14 OFF 시각 18 → 17
@@ -478,7 +481,7 @@ registerMock(/^\/settings\/public\/energy$/, ({ body }) => {
   const patch = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
   ENERGY = { ...ENERGY, ...Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, String(v)])) };
   try {
-    window.sessionStorage.setItem(ENERGY_KEY, JSON.stringify(ENERGY));
+    demoStorage.set(ENERGY_KEY, JSON.stringify(ENERGY));
   } catch {
     /* 저장 실패는 무시 — 메모리에는 남는다 */
   }
@@ -490,7 +493,7 @@ const TARIFF_KEY = 'ulsan-industrial-tariff-v2'; // v2 — 2019~2025 공개 실�
 let TARIFF_YEARS: TariffYear[] = TARIFF_YEAR_SEED.map((r) => ({ ...r }));
 if (typeof window !== 'undefined') {
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(TARIFF_KEY) ?? 'null');
+    const saved = JSON.parse(demoStorage.get(TARIFF_KEY) ?? 'null');
     if (Array.isArray(saved)) TARIFF_YEARS = saved;
   } catch {
     /* 저장본이 깨졌으면 시드로 시작 */
@@ -500,7 +503,7 @@ registerMock(/^\/settings\/public\/industrial-tariff$/, () => TARIFF_YEARS, 'GET
 registerMock(/^\/settings\/public\/industrial-tariff$/, ({ body }) => {
   TARIFF_YEARS = (Array.isArray(body) ? (body as TariffYear[]) : []).map((r) => ({ year: Number(r.year), price: Number(r.price) })).sort((a, b) => a.year - b.year);
   try {
-    window.sessionStorage.setItem(TARIFF_KEY, JSON.stringify(TARIFF_YEARS));
+    demoStorage.set(TARIFF_KEY, JSON.stringify(TARIFF_YEARS));
   } catch {
     /* 저장 실패는 무시 — 메모리에는 남는다 */
   }
@@ -512,7 +515,7 @@ const KEPCO_KEY = 'ulsan-kepco-tariff-v6'; // v6 — 2026 개편 참고값 추�
 let KEPCO_TABLE: TariffYearTable[] = cleanBook(null);
 if (typeof window !== 'undefined') {
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(KEPCO_KEY) ?? 'null');
+    const saved = JSON.parse(demoStorage.get(KEPCO_KEY) ?? 'null');
     if (saved) KEPCO_TABLE = cleanBook(saved);
   } catch {
     /* 저장본이 깨졌으면 원본 값으로 시작 */
@@ -524,7 +527,7 @@ const HOLIDAY_KEY = 'ulsan-holidays-v1';
 let HOLIDAYS: Record<number, Holiday[]> = {};
 if (typeof window !== 'undefined') {
   try {
-    HOLIDAYS = JSON.parse(window.sessionStorage.getItem(HOLIDAY_KEY) ?? '{}') ?? {};
+    HOLIDAYS = JSON.parse(demoStorage.get(HOLIDAY_KEY) ?? '{}') ?? {};
   } catch {
     /* 깨졌으면 API 값으로 */
   }
@@ -542,7 +545,7 @@ registerMock(/^\/settings\/public\/holidays$/, ({ query, body }) => {
     .sort((a, b) => a.date.localeCompare(b.date));
   HOLIDAYS = { ...HOLIDAYS, [y]: list };
   try {
-    window.sessionStorage.setItem(HOLIDAY_KEY, JSON.stringify(HOLIDAYS));
+    demoStorage.set(HOLIDAY_KEY, JSON.stringify(HOLIDAYS));
   } catch {
     /* 저장 실패는 무시 — 메모리에는 남는다 */
   }
@@ -551,7 +554,7 @@ registerMock(/^\/settings\/public\/holidays$/, ({ query, body }) => {
 registerMock(/^\/settings\/public\/kepco-tariff$/, ({ body }) => {
   KEPCO_TABLE = cleanBook(body);
   try {
-    window.sessionStorage.setItem(KEPCO_KEY, JSON.stringify(KEPCO_TABLE));
+    demoStorage.set(KEPCO_KEY, JSON.stringify(KEPCO_TABLE));
   } catch {
     /* 저장 실패는 무시 — 메모리에는 남는다 */
   }

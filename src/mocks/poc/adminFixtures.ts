@@ -4,6 +4,7 @@
  * 상태 변경(승인·정지 등)과 저장은 메모리에 반영되어 화면 흐름을 그대로 볼 수 있다.
  */
 import { registerMock, pageOf } from './registry';
+import { demoStorage } from '@/lib/ssr-storage';
 import { COMPANY_SEED, USER_SEED, daysAgo } from '@/data/members';
 
 /* ── 기업 ─────────────────────────────────────────────── */
@@ -50,6 +51,7 @@ export interface MockUser {
   createdAt: string;
   updatedAt: string;
 }
+// 가입 신청한 기업 · 회원(승인 대기)도 실제로 있는 것 — 운영용 · 화면설계서용 모두에 나온다(2026-11-30 사용자)
 export const USERS: MockUser[] = USER_SEED;
 
 /* ── 역할 ─────────────────────────────────────────────── */
@@ -207,15 +209,15 @@ function setCompanyStatus(id: number, status: string) {
   return {};
 }
 /* ── 저장 — 가입 · 승인 · 기업 정보 변경이 새로고침해도 남게(브라우저 세션 — 탭을 닫으면 없어진다, lib/ssr-storage). 시드가 바뀌면 키 버전을 올린다 ── */
-const ADMIN_KEY = 'ulsan-admin-poc-v5'; // v5 — 2026-11-30 용인금속은 활성 기업(계약 · 카드 · 정산 계좌가 있다), 가입 대기는 박용인만. v4 — 2026-11-30 한길 기업 id 2 · 이수용 2 · 박발전 3(로그인 · 전력거래 시드와 같게). // v3 — 역할 운영 · 일반 · 관제 담당(정관리). // v2 — 2026-11-25 계정 유형에 관리자 추가 · 역할 관리자/기업 둘 · 미포테크(저장본에 옛 값이 남아 있어 다시 시작)
+const ADMIN_KEY = 'ulsan-admin-poc-v8'; // v8 — 2026-11-30 기업 회원 가입 대기를 여천테크 직원으로. v7 — 2026-11-30 가입 신청 기업(부곡정밀) · 박용인 활성. v6 — 2026-11-30 계약 없는 기업 이름(여천테크). v5 — 2026-11-30 용인금속은 활성 기업(계약 · 카드 · 정산 계좌가 있다), 가입 대기는 박용인만. v4 — 2026-11-30 한길 기업 id 2 · 이수용 2 · 박발전 3(로그인 · 전력거래 시드와 같게). // v3 — 역할 운영 · 일반 · 관제 담당(정관리). // v2 — 2026-11-25 계정 유형에 관리자 추가 · 역할 관리자/기업 둘 · 미포테크(저장본에 옛 값이 남아 있어 다시 시작)
 function persistAll() {
   if (typeof window === 'undefined') return;
   try {
-    window.sessionStorage.setItem(ADMIN_KEY, JSON.stringify({ companies: COMPANIES, users: USERS }));
+    demoStorage.set(ADMIN_KEY, JSON.stringify({ companies: COMPANIES, users: USERS }));
   } catch {
     // 등록증 파일이 커서 저장 공간을 넘으면 파일만 빼고 저장
     try {
-      window.sessionStorage.setItem(ADMIN_KEY, JSON.stringify({ companies: COMPANIES.map((c) => ({ ...c, licenseFileUrl: undefined })), users: USERS }));
+      demoStorage.set(ADMIN_KEY, JSON.stringify({ companies: COMPANIES.map((c) => ({ ...c, licenseFileUrl: undefined })), users: USERS }));
     } catch {
       /* 저장 못 하면 이번 화면에서만 */
     }
@@ -223,7 +225,7 @@ function persistAll() {
 }
 if (typeof window !== 'undefined') {
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(ADMIN_KEY) ?? 'null') as { companies?: MockCompany[]; users?: MockUser[] } | null;
+    const saved = JSON.parse(demoStorage.get(ADMIN_KEY) ?? 'null') as { companies?: MockCompany[]; users?: MockUser[] } | null;
     if (saved?.companies && saved.users) {
       // 저장본에 없는 시드 기업(나중에 추가한 태성산업 · 건호이엔씨 등)은 붙인다
       const seeds = COMPANIES.filter((c) => !saved.companies!.some((x) => x.id === c.id));

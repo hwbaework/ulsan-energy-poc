@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -17,6 +17,7 @@ import { PERSONA_HOME } from '@/lib/persona';
 import { cn } from '@/lib/utils';
 import { ACCOUNT_ICON } from '@/lib/account-icon';
 import { TEST_ACCOUNTS, type TestAccount } from '@/data/test-accounts';
+import { DEMO_MODE_LABEL, getDemoMode, modeOfLogin, setDemoMode, type DemoMode } from '@/lib/demo-mode';
 
 const loginSchema = z.object({
   email: z.string().optional(),
@@ -59,6 +60,9 @@ function LoginForm() {
   // 펼친 상태를 기억하지 않는다 — 처음 들어온 사람에게 관리자 · 기업 계정이 보이지 않게(2026-11-30 사용자)
   const [testOpen, setTestOpen] = useState(false);
   const toggleTest = () => setTestOpen((v) => !v);
+  // 지금 데이터 모드 — 브라우저에서만 읽는다(서버에서 그릴 때는 운영용)
+  const [mode, setMode] = useState<DemoMode>('ops');
+  useEffect(() => setMode(getDemoMode()), []);
   useAltDigit(DEMO_SHORTCUTS.pageAction.digit, toggleTest);
 
   const { register, handleSubmit, setValue, setFocus } = useForm<LoginFormData>({
@@ -68,7 +72,14 @@ function LoginForm() {
   function enter(role: PocRole, email?: string) {
     loginAs(role, email);
     const redirect = searchParams.get('redirect');
-    router.replace(redirect || PERSONA_HOME[role]);
+    const target = redirect || PERSONA_HOME[role];
+    // 관리자 계정이 데이터 모드를 정한다(운영용 / 화면설계서용). 모드가 바뀌면 화면을 통째로 다시 읽어 그 모드의 데이터로 시작한다(lib/demo-mode)
+    const mode = modeOfLogin(email ?? '');
+    if (mode && setDemoMode(mode)) {
+      window.location.replace(target);
+      return;
+    }
+    router.replace(target);
   }
 
   function onSubmit(data: LoginFormData) {
@@ -108,6 +119,8 @@ function LoginForm() {
           <span className="text-sm font-medium text-white">테스트 계정</span>
           <div className="flex-1 border-t border-white/[0.06]" />
         </div>
+        {/* 지금 어느 데이터인지 — 관리자 계정으로 들어갈 때 정해지고 기업 계정으로 바꿔도 그대로다 */}
+        <p className={cn('mt-3 text-center text-xs font-medium text-white', !testOpen && 'hidden')}>지금 데이터 · {DEMO_MODE_LABEL[mode]}</p>
 
         <div className={cn('mt-4 space-y-4', !testOpen && 'hidden')}>
           {ACCOUNT_ROWS.map((row) => (

@@ -1,4 +1,5 @@
 import type { StateStorage } from 'zustand/middleware';
+import { modeKey } from '@/lib/demo-mode';
 
 /**
  * 브라우저 저장 — 화면에서 넣은 데이터(가입 · 계약 · 설정 · 올린 문서 등)는 **세션**에 둔다(2026-11-30 사용자).
@@ -7,25 +8,25 @@ import type { StateStorage } from 'zustand/middleware';
  *  · 탭마다 따로다 — 한 탭에서 넣은 것이 다른 탭에는 안 보인다.
  * 로그인 상태만 로컬에 둔다(브라우저를 닫았다 열어도 다시 로그인하지 않게) — localSafeStorage.
  */
-const safe = (pick: () => Storage): StateStorage => ({
-  getItem: (name) => (typeof window !== 'undefined' ? pick().getItem(name) : null),
+const safe = (pick: () => Storage, key: (name: string) => string = (n) => n): StateStorage => ({
+  getItem: (name) => (typeof window !== 'undefined' ? pick().getItem(key(name)) : null),
   // 저장 공간(약 5MB)을 넘으면 브라우저가 예외를 던진다 — 업로드한 PDF(최대 3MB)를 담으면 넘을 수 있다.
   // 예외가 화면까지 올라가 문서 관리가 깨지던 문제(2026-11-25) — 저장만 건너뛰고 이번 화면에서는 그대로 쓴다
   setItem: (name, value) => {
     if (typeof window === 'undefined') return;
     try {
-      pick().setItem(name, value);
+      pick().setItem(key(name), value);
     } catch (e) {
       console.warn(`[storage] ${name} 저장 건너뜀 — 브라우저 저장 공간 초과`, e);
     }
   },
   removeItem: (name) => {
-    if (typeof window !== 'undefined') pick().removeItem(name);
+    if (typeof window !== 'undefined') pick().removeItem(key(name));
   },
 });
 
-/** 데이터 — 세션(탭을 닫으면 없어진다). 스토어 대부분이 이것을 쓴다 */
-export const ssrSafeStorage: StateStorage = safe(() => window.sessionStorage);
+/** 데이터 — 세션(탭을 닫으면 없어진다). 스토어 대부분이 이것을 쓴다. 데이터 모드마다 따로 저장(lib/demo-mode) */
+export const ssrSafeStorage: StateStorage = safe(() => window.sessionStorage, modeKey);
 /** 로그인 상태 — 로컬(브라우저를 닫아도 남는다) */
 export const localSafeStorage: StateStorage = safe(() => window.localStorage);
 
@@ -34,14 +35,14 @@ export const demoStorage = {
   get: (key: string): string | null => {
     if (typeof window === 'undefined') return null;
     try {
-      return window.sessionStorage.getItem(key);
+      return window.sessionStorage.getItem(modeKey(key));
     } catch {
       return null;
     }
   },
   /** 저장 못 하면 예외를 그대로 던진다 — 부르는 쪽이 파일을 빼고 다시 저장하는 등 처리 */
   set: (key: string, value: string) => {
-    if (typeof window !== 'undefined') window.sessionStorage.setItem(key, value);
+    if (typeof window !== 'undefined') window.sessionStorage.setItem(modeKey(key), value);
   },
 };
 
