@@ -47,7 +47,7 @@ import {
   DATA_INTERVAL,
   itemsOf,
   DM_FEE_RATE,
-  DM_SELLERS,
+  dmSellers,
   DM_TODAY,
   THIS_MONTH,
   billedIn,
@@ -161,7 +161,7 @@ function useDataRole() {
     [isAdmin, tradesAll, companyId],
   );
   /** 판매할 데이터가 있는 기업 */
-  const isSeller = !isAdmin && DM_SELLERS.some((c) => (c.companyId ?? c.id) === companyId);
+  const isSeller = !isAdmin && dmSellers().some((c) => (c.companyId ?? c.id) === companyId);
   return { isAdmin, isSeller, companyId, companyName, products, tradesAll, sold, bought };
 }
 

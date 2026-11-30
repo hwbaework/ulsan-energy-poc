@@ -21,6 +21,7 @@ import { HOLIDAYS_SEED, type Holiday } from '@/lib/op-calendar';
 import { TARIFF_YEAR_SEED, cleanBook, type TariffYear, type TariffYearTable } from '@/lib/solar-sim';
 import { activeWeatherWarnings } from '@/lib/weather-warning';
 import { buildRe100Notifications } from './re100Notifications';
+import { useTradingPocStore } from '@/stores/useTradingPocStore';
 import { canReadMenuPath } from './adminFixtures'; // 관리(ADMIN) 축 목업 + 역할별 메뉴 권한
 import { FC_CAPACITY_KW, ORC_CAPACITY_KW, fuelCellAt, fuelCellTodayKwh, orcAt, orcTodayKwh } from '@/lib/heat-plants';
 
@@ -84,8 +85,9 @@ function todaySoFarKwh(capacityKw: number, plantId: number): number {
   return plantHourlyKw(capacityKw, plantId, kst.toISOString().slice(0, 10)).reduce((a, v, h) => (h <= hourNow ? a + v : a), 0);
 }
 
-export const PLANTS: LaseeMonitoringPlant[] = LASEE_PLANTS.map((p, idx): LaseeMonitoringPlant => {
-  const spec = PLANT_SPECS[p.laseeId] ?? { type: 'SOLAR', capacity: 300, status: 'NORMAL', contract: 'SELF_CONSUMPTION' };
+type PlantSpec = (typeof PLANT_SPECS)[number];
+/** 발전소 한 곳 — 번호 · 이름 · 설비(용량 · 계약 유형)로 통합관제 발전소 한 줄을 만든다. 시드 발전소와 새 계약으로 생긴 발전소가 같은 식 */
+function buildPlant(p: { laseeId: number; name: string }, idx: number, spec: PlantSpec, address?: string): LaseeMonitoringPlant {
   const ratio = spec.status === 'MAINTENANCE' ? 0 : spec.status === 'WARNING' ? 0.42 : 0.68 + (idx % 3) * 0.06;
   // 인버터 수 — 태양광은 DX 센서 수와 같게(센서 1개 = 인버터 1대: 한일튜브 · 용인금속 4대, 나머지 1대). 예지보전 · 안전 · 이상 감지의 '인버터 #n'과 같은 번호(2026-11-30 사용자).
   // 연료전지 · ORC 는 센서가 없어 예전처럼 2대
@@ -100,7 +102,7 @@ export const PLANTS: LaseeMonitoringPlant[] = LASEE_PLANTS.map((p, idx): LaseeMo
     name: p.name,
     type: spec.type,
     status: spec.status,
-    address: PLANT_ADDRESS[p.laseeId] ?? '울산광역시 남구',
+    address: address ?? PLANT_ADDRESS[p.laseeId] ?? '울산광역시 남구',
     capacity: spec.capacity,
     currentOutput: Math.round(spec.capacity * ratio),
     contractType: spec.contract,
@@ -116,7 +118,11 @@ export const PLANTS: LaseeMonitoringPlant[] = LASEE_PLANTS.map((p, idx): LaseeMo
     },
     inverters: invNumbers.map((n) => inverter(n, invCap, ratio, Math.round(todayKwh / invCount))),
   };
-}).map((p) => {
+}
+
+export const PLANTS: LaseeMonitoringPlant[] = LASEE_PLANTS.map((p, idx): LaseeMonitoringPlant =>
+  buildPlant(p, idx, PLANT_SPECS[p.laseeId] ?? { type: 'SOLAR', capacity: 300, status: 'NORMAL', contract: 'SELF_CONSUMPTION' }),
+).map((p) => {
   // 연료전지 · ORC — 목록 · 지도의 현재 출력 · 금일 발전량을 상세 화면(heat-plants)과 같은 값으로
   const now = new Date();
   if (p.type === 'FUEL_CELL')
@@ -125,11 +131,32 @@ export const PLANTS: LaseeMonitoringPlant[] = LASEE_PLANTS.map((p, idx): LaseeMo
   return p;
 });
 
-registerMock(/^\/monitoring\/map\/plants$/, () => PLANTS);
+/**
+ * 새 계약으로 생긴 발전소 — 전력거래에서 승인된 계약 중 시드 발전소에 없는 것(화면에서 새로 신청해 승인된 계약).
+ * 계약 하나 = 발전소 하나, 용량 · 계약 유형 · 주소는 계약 값. 발전량은 시드 발전소와 같은 식(lib/generation)이라 청구서 · 온실가스와 같은 값이 나온다.
+ * 좌표가 없어 지도에는 표시되지 않는다(목록 · 대시보드 · 발전소 상세에는 나온다)
+ */
+function contractPlants(): LaseeMonitoringPlant[] {
+  return useTradingPocStore
+    .getState()
+    .contracts.filter((c) => c.status === 'ACTIVE' && c.plantId != null && !PLANTS.some((p) => p.plantId === c.plantId))
+    .map((c, i) =>
+      buildPlant(
+        { laseeId: c.plantId!, name: c.plantName || c.consumerCompanyName },
+        PLANTS.length + i,
+        { type: 'SOLAR', capacity: c.capacityKw, status: 'NORMAL', contract: c.kind },
+        c.address,
+      ),
+    );
+}
+/** 지금 있는 발전소 전부 — 시드 + 새 계약 */
+const allPlants = (): LaseeMonitoringPlant[] => [...PLANTS, ...contractPlants()];
+
+registerMock(/^\/monitoring\/map\/plants$/, () => allPlants());
 // 발전 이력 — 발전량 식은 src/lib/generation.ts 한 곳(청구서 · 데이터 마켓 · 온실가스도 같은 값을 쓴다)
 registerMock(/^\/monitoring\/plants\/(\d+)\/history$/, ({ match, query }) => {
   const id = Number(match[1]);
-  const plant = PLANTS.find((p) => p.plantId === id) ?? PLANTS[0]!;
+  const plant = allPlants().find((p) => p.plantId === id) ?? PLANTS[0]!;
   const from = new Date(query.get('from') ?? '2026-09-15');
   const to = new Date(query.get('to') ?? '2026-09-15');
   const points: { time: string; dcPower: number; acPower: number; dailyEnergy: number }[] = [];
@@ -153,7 +180,7 @@ registerMock(/^\/monitoring\/plants\/(\d+)\/history$/, ({ match, query }) => {
    발전 이력과 같은 식(계절·그날 날씨 × 해 높이)에서 구름 흔들림만 뺀 값이 P50. 15분마다 발행 */
 registerMock(/^\/external\/dx\/forecast$/, ({ query }) => {
   const id = Number(query.get('plantId') ?? 17514);
-  const plant = PLANTS.find((p) => p.plantId === id) ?? PLANTS[0]!;
+  const plant = allPlants().find((p) => p.plantId === id) ?? PLANTS[0]!;
   const now = Date.now();
   const issued = Math.floor(now / 900_000) * 900_000;
   const nextHour = Math.ceil((now + 1) / 3600_000) * 3600_000;
@@ -612,7 +639,7 @@ function anomaly(
   id: number, plantId: number, title: string, description: string, severity: string, status: string,
   detectedAt: string, actions: MockAction[], resolvedAt: string | null = null, contractKind?: PlantContractKind,
 ): MockAnomaly {
-  const plant = PLANTS.find((p) => p.plantId === plantId);
+  const plant = allPlants().find((p) => p.plantId === plantId);
   // 이상 하나는 계약 하나에 속한다 — 계약이 하나뿐인 발전소는 그 계약, 혼합 계약은 호출부에서 지정
   const kind = contractKind ?? (plant?.contractTypes?.length === 1 ? plant.contractTypes[0] : plant?.contractType);
   return {
@@ -648,7 +675,7 @@ export const ANOMALY_ROWS: MockAnomaly[] = [
 // 발전소 상세 — 이상감지 요약 포함
 registerMock(/^\/monitoring\/plants\/(\d+)$/, ({ match }) => {
   const id = Number(match[1]);
-  const plant = PLANTS.find((p) => p.plantId === id) ?? PLANTS[0]!;
+  const plant = allPlants().find((p) => p.plantId === id) ?? PLANTS[0]!;
   // 발전소 상세의 이상 요약은 진행 중인 것만(해소된 줄은 이상감지 관리 목록에 이력으로)
   const anomalies: PlantAnomalySummary[] = ANOMALY_ROWS.filter((a) => a.plantId === plant.plantId && !a.resolvedAt).map((a) => ({
     id: a.id, title: a.title, severity: a.severity, detectedAt: a.detectedAt, status: a.status,

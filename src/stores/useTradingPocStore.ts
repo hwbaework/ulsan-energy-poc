@@ -36,6 +36,8 @@ export const SEED_VERSION = 123; // 123 — 2026-11-30 미포테크 · 계약 �
 
 /** 연간 O&M(원/년) — 설비 용량 × 설치 단가 × 비율(%). 시드의 O&M 금액은 모두 이 식으로(용량을 바꾸면 같이 바뀐다) */
 const SEED_INSTALL_UNIT = 1_350_000;
+/** 화면에서 새로 승인된 계약의 발전소 번호 — 시드 발전소(175xx · 176xx)와 겹치지 않게 */
+const NEW_PLANT_ID_BASE = 90_000;
 const om = (capacityKw: number, pct: number) => Math.round((capacityKw * SEED_INSTALL_UNIT * pct) / 100);
 const won = (v: number) => `₩${v.toLocaleString('ko-KR')}`;
 
@@ -2217,7 +2219,8 @@ export const useTradingPocStore = create<TradingPocState>()(
           no: seqNo('CT', get().contracts),
           requestId: r.id,
           kind: r.kind,
-          plantId: r.plantId,
+          // 발전소 — 신청에 발전소가 없으면(새 설비) 이 계약의 발전소 번호를 새로 준다. 통합관제 · 청구서 · 온실가스가 이 번호로 같은 발전량을 본다
+          plantId: r.plantId ?? NEW_PLANT_ID_BASE + nextId(get().contracts),
           plantName: r.plantName,
           generatorCompanyId: r.generatorCompanyId,
           generatorCompanyName: r.generatorCompanyName,

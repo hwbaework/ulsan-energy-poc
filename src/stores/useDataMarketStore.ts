@@ -13,6 +13,7 @@ import { ssrSafeStorage } from '@/lib/ssr-storage';
 import { demoCompany } from '@/data/companies';
 import { DM_CONSENT_SEED, DM_SELLER_SEED, DM_TRADE_SEED } from '@/data/data-market';
 import { ppaDayStatus, unitMonthDays } from '@/lib/generation';
+import { useTradingPocStore } from '@/stores/useTradingPocStore';
 import type { PlantContractKind } from '@/types/monitoring';
 import { offAt, weekdayOf, WEEKDAY } from '@/lib/op-calendar';
 
@@ -48,8 +49,31 @@ export interface SellerCompany {
   solarKw: number;
   /** 데이터 시작 달 = 전력거래 계약 시작 달(PERIOD_FROM 보다 늦을 때만). 온실가스 배출원과 같은 범위 */
   from?: string;
+  /** 발전소 번호 — 새 계약으로 생긴 단위만(시드 단위는 기업 기준표에서 찾는다) */
+  plantId?: number;
 }
 export const DM_SELLERS: SellerCompany[] = DM_SELLER_SEED;
+/**
+ * 판매 단위 전부 = 시드 + 새 계약. 전력거래에서 승인된 계약 가운데 시드 단위에 없는 것(화면에서 새로 승인된 계약 · 미포테크)은 계약 하나가 데이터 하나로 생긴다.
+ * 데이터 기간(LAST_MONTH)이 계약 시작 달보다 앞이면 아직 팔 데이터가 없어 나오지 않는다 — 계약이 시작해 발전 데이터가 쌓인 달부터 나온다.
+ */
+export function dmSellers(): SellerCompany[] {
+  const covered = (companyId: number, ppa: boolean) => DM_SELLER_SEED.some((x) => companyOfSeller(x) === companyId && (x.unit ? (x.unit === 'PPA') === ppa : true));
+  const extra = useTradingPocStore
+    .getState()
+    .contracts.filter((k) => k.status === 'ACTIVE' && k.plantId != null && !covered(k.consumerCompanyId, k.kind === 'ONSITE'))
+    .map((k): SellerCompany => ({
+      id: 1000 + k.id,
+      companyId: k.consumerCompanyId,
+      name: k.consumerCompanyName,
+      ...(k.kind === 'ONSITE' ? { unit: 'PPA' as const } : {}),
+      solarKw: k.capacityKw,
+      from: k.startDate.slice(0, 7),
+      plantId: k.plantId,
+    }))
+    .filter((x) => (x.from ?? PERIOD_FROM) <= LAST_MONTH);
+  return [...DM_SELLER_SEED, ...extra];
+}
 /** 제공 기업 id */
 export const companyOfSeller = (c: SellerCompany) => c.companyId ?? c.id;
 /** PPA 운전 — 기본 규칙(주말 · 공휴일 OFF, 매일 10:00 ~ 17:00 운전)으로 시간마다 꺼졌는지. PPA 설비만 */
@@ -152,7 +176,7 @@ function months(): { month: string; m: number; days: number; i: number }[] {
   return out;
 }
 /** 판매 단위의 발전소 · 계약 유형 — 통합관제 발전량에서 이 설비 몫을 꺼낼 때 쓴다 */
-const plantOfSeller = (c: SellerCompany) => demoCompany(companyOfSeller(c)).plantId;
+const plantOfSeller = (c: SellerCompany) => c.plantId ?? demoCompany(companyOfSeller(c)).plantId;
 const kindOfSeller = (c: SellerCompany): PlantContractKind => (c.unit === 'PPA' ? 'ONSITE' : 'SELF_CONSUMPTION');
 
 /** 달마다 발전시간 · 발전량 — 통합관제 발전량의 그 설비 몫. 온실가스 감축량 · 청구서 사용량과 같은 값.
@@ -188,7 +212,7 @@ const dayCache = new Map<number, DayGen[]>();
 export function dailyOf(companyId: number): DayGen[] {
   const hit = dayCache.get(companyId);
   if (hit) return hit;
-  const c = DM_SELLERS.find((x) => x.id === companyId);
+  const c = dmSellers().find((x) => x.id === companyId);
   if (!c) return [];
   const out = months()
     .filter(({ month }) => !c.from || month >= c.from)
@@ -212,7 +236,7 @@ export function productsOf(consents: Consent[]): Dataset[] {
     priceType: 'MONTHLY' as PriceType,
     price: DM_PRICE,
   };
-  return DM_SELLERS.flatMap((c) =>
+  return dmSellers().flatMap((c) =>
     DATA_KINDS.map((kind) => {
       // 종료일이 지난 판매 중지는 동의가 없는 것과 같다
       const consent = consents.find((x) => x.sellerId === c.id && x.kind === kind && !(x.endsAt && x.endsAt < DM_TODAY));
@@ -254,7 +278,7 @@ export interface DataSummary {
   totalKwh: number;
 }
 export function summaryOf(d: Pick<Dataset, 'sellerId'>): DataSummary | undefined {
-  const c = DM_SELLERS.find((x) => x.id === d.sellerId);
+  const c = dmSellers().find((x) => x.id === d.sellerId);
   if (!c) return undefined;
   const g = generationOf(c);
   const days = g.reduce((a, r) => a + daysIn(r.month), 0);
@@ -318,7 +342,7 @@ export function hourlyCsvOf(d: Pick<Dataset, 'sellerId' | 'unit'>): string {
 /** 데이터가 있는 날짜 · 달 */
 export const dataDates = (sellerId: number) => dailyOf(sellerId).map((g) => g.date);
 export const dataMonths = (sellerId: number) => {
-  const c = DM_SELLERS.find((x) => x.id === sellerId);
+  const c = dmSellers().find((x) => x.id === sellerId);
   return months()
     .map((m) => m.month)
     .filter((m) => !c?.from || m >= c.from);
@@ -326,7 +350,7 @@ export const dataMonths = (sellerId: number) => {
 
 /** 월별 — 기간 전체(2025-03 ~ 2026-09) */
 export function sheetOf(d: Dataset): DataSheet {
-  const c = DM_SELLERS.find((x) => x.id === d.sellerId);
+  const c = dmSellers().find((x) => x.id === d.sellerId);
   if (!c) return { columns: [], rows: [] };
   const ppa = c.unit === 'PPA';
   return {

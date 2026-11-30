@@ -14,6 +14,9 @@ export function daysAgo(days: number): string {
 }
 
 
+/** 초기 비밀번호 — 관리자가 회원을 등록할 때 주는 값이고, 시드 회원(테스트 계정)의 비밀번호도 이 값이다. 가입한 사람은 가입 때 정한 비밀번호 */
+export const INITIAL_PASSWORD = 'a123456789';
+
 /* ── 기업 ── */
 export const COMPANY_SEED: MockCompany[] = [
   { id: 1, name: '울산 에너지 플랫폼', businessNumber: '610-88-00001', representativeName: '김운영', bizType: '전기업', bizCategory: '태양광 발전', address: '울산 남구 처용로 1', phone: '052-100-1000', email: 'admin@test.com', status: 'ACTIVE', businessTypes: ['SPC', '운영사'], employeeCount: 24, createdAt: daysAgo(400), updatedAt: daysAgo(10) },

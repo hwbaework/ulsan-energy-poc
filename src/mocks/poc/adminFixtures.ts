@@ -47,6 +47,8 @@ export interface MockUser {
   /** 기업 관리자 = 기업의 첫 계정(가입 시 기업 정보 함께 등록) · 기업 회원 = 이미 있는 기업에 합류한 계정 */
   /** 계정 유형 셋 — 관리자(관리자 소속) · 기업 관리자 · 기업 회원(2026-11-25 사용자: 관리자는 기업 관리자가 아니다) */
   accountType: 'ADMIN' | 'COMPANY_ADMIN' | 'COMPANY_MEMBER';
+  /** 비밀번호 — 가입 때 정한 값(목업이라 브라우저 세션에만). 없으면 초기 비밀번호(data/members INITIAL_PASSWORD) */
+  password?: string;
   lastLoginAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -342,6 +344,7 @@ registerMock(/^\/auth\/signup$/, ({ body }) => {
   const u: MockUser = {
     id: Math.max(0, ...USERS.map((x) => x.id)) + 1,
     email: String(b.email ?? ''),
+    password: b.password ? String(b.password) : undefined,
     name: String(b.name ?? ''),
     phone: String(b.phone ?? ''),
     status: 'PENDING',

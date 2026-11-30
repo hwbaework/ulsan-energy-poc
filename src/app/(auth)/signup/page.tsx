@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { emailRule, newPasswordRule, phoneRule } from '@/lib/validation';
 import { signUp } from '@/api/auth/auth';
 import { AxiosError } from 'axios';
 import { Input } from '@/components/ui/Input';
@@ -47,17 +48,14 @@ const signupSchema = z
     consultantExperience: z.string(),
     consultantBio: z.string(),
 
-    email: z.string().min(1, '이메일을 입력해주세요.').email('올바른 이메일 형식이 아닙니다.'),
-    password: z.string().min(8, '비밀번호는 8자 이상이어야 합니다.'),
+    // 이메일 · 비밀번호 · 연락처 규칙과 문구는 lib/validation 한 곳(로그인과 같은 규칙)
+    email: emailRule,
+    password: newPasswordRule,
     passwordConfirm: z.string().min(1, '비밀번호 확인을 입력해주세요.'),
     name: z.string().min(1, '이름을 입력해주세요.'),
     department: z.string(),
     // 연락처는 필수 — 가입 검토 · 미팅 일정에 관리자가 전화한다(2026-11-24 사용자). 인증은 없고 형식만(숫자 · 하이픈, 숫자 9~11자리)
-    phone: z
-      .string()
-      .trim()
-      .min(1, '연락처를 입력해주세요.')
-      .refine((v) => /^[0-9-]+$/.test(v) && /^\d{9,11}$/.test(v.replace(/-/g, '')), '올바른 연락처 형식이 아닙니다.'),
+    phone: phoneRule,
 
     termsService: z.literal(true, { error: '서비스 이용약관에 동의해주세요.' }),
     termsPrivacy: z.literal(true, { error: '개인정보 수집 · 이용에 동의해주세요.' }),

@@ -11,18 +11,21 @@ import { Input } from '@/components/ui/Input';
 import { PasswordInput } from '@/components/ui/Input/PasswordInput';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { useAuthStore, loginBlockOf, roleFromEmail, type PocRole } from '@/stores/useAuthStore';
-import { useToastStore } from '@/stores/useToastStore';
+import { useAuthStore, checkLogin, roleFromEmail, type PocRole } from '@/stores/useAuthStore';
 import { DEMO_SHORTCUTS, useAltDigit } from '@/lib/demo-shortcuts';
 import { PERSONA_HOME } from '@/lib/persona';
 import { cn } from '@/lib/utils';
 import { ACCOUNT_ICON } from '@/lib/account-icon';
 import { TEST_ACCOUNTS, type TestAccount } from '@/data/test-accounts';
+import { INITIAL_PASSWORD } from '@/data/members';
+import { emailRule, loginPasswordRule } from '@/lib/validation';
+import { LIMIT } from '@/lib/field-limits';
 import { DEMO_MODE_LABEL, getDemoMode, modeOfLogin, setDemoMode, type DemoMode } from '@/lib/demo-mode';
 
+/** 입력 검사 — 규칙 · 문구는 lib/validation 한 곳 */
 const loginSchema = z.object({
-  email: z.string().optional(),
-  password: z.string().optional(),
+  email: emailRule,
+  password: loginPasswordRule,
 });
 
 type LoginFormData = z.infer<typeof loginSchema>;
@@ -59,7 +62,6 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const loginAs = useAuthStore((s) => s.loginAs);
-  const addToast = useToastStore((s) => s.add);
   const [remember, setRemember] = useState(true);
   // 테스트 계정 구역 — 들어올 때마다 숨김, Alt + 1 로 보이고 숨긴다(나중에 뺄 구역, 2026-11-24). 숨기면 화면에 아무 흔적도 남지 않는다.
   // 펼친 상태를 기억하지 않는다 — 처음 들어온 사람에게 관리자 · 기업 계정이 보이지 않게(2026-11-30 사용자)
@@ -70,9 +72,19 @@ function LoginForm() {
   useEffect(() => setMode(getDemoMode()), []);
   useAltDigit(DEMO_SHORTCUTS.pageAction.digit, toggleTest);
 
-  const { register, handleSubmit, setValue, setFocus } = useForm<LoginFormData>({
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    setFocus,
+    clearErrors,
+    formState: { errors },
+  } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
   });
+  // 로그인이 막힌 이유 — 없는 계정 · 틀린 비밀번호 · 승인 대기 · 정지. 입력 칸 아래 [로그인] 위에 보여 준다(오른쪽 위 알림이 아니라 누른 자리에서 보이게, 2026-11-30 사용자)
+  const [loginError, setLoginError] = useState('');
 
   function enter(role: PocRole, email?: string) {
     loginAs(role, email);
@@ -88,13 +100,14 @@ function LoginForm() {
   }
 
   function onSubmit(data: LoginFormData) {
-    // 가입 승인 대기 · 정지된 계정은 들어갈 수 없다 — 회원 목록의 지금 상태로 본다
-    const block = loginBlockOf(data.email ?? '');
+    // 없는 계정 · 틀린 비밀번호 · 가입 승인 대기 · 정지 — 회원 목록의 지금 상태로 본다
+    const block = checkLogin(data.email, data.password);
     if (block) {
-      addToast('error', block);
+      setLoginError(block);
       return;
     }
-    enter(roleFromEmail(data.email ?? ''), data.email);
+    setLoginError('');
+    enter(roleFromEmail(data.email), data.email);
   }
 
   return (
@@ -124,20 +137,34 @@ function LoginForm() {
               type="text"
               placeholder="name@company.com"
               autoComplete="email"
-              {...register('email')}
+              maxLength={LIMIT.email}
+              error={errors.email?.message}
+              {...register('email', { onChange: () => setLoginError('') })}
             />
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-accent">비밀번호</label>
               <PasswordInput
                 placeholder="비밀번호를 입력하세요"
                 autoComplete="current-password"
-                {...register('password')}
+                maxLength={LIMIT.password}
+                error={errors.password?.message}
+                {...register('password', { onChange: () => setLoginError('') })}
               />
             </div>
 
             <div className="flex items-center justify-between">
               <Checkbox label="로그인 상태 유지" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
             </div>
+
+            {/* 로그인이 막힌 이유 — 없는 계정 · 틀린 비밀번호 · 승인 대기 · 정지 */}
+            {loginError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-semantic-red/40 bg-semantic-red/10 px-3 py-2 text-sm font-medium text-semantic-red"
+              >
+                {loginError}
+              </p>
+            )}
 
             <Button type="submit" className="w-full" size="lg">
               로그인
@@ -180,7 +207,11 @@ function LoginForm() {
                         key={email}
                         type="button"
                         onClick={() => {
+                          // 테스트 계정 — 이메일과 초기 비밀번호를 채운다. 들어가는 것은 [로그인]을 눌러야
                           setValue('email', email, { shouldDirty: true });
+                          setValue('password', INITIAL_PASSWORD, { shouldDirty: true });
+                          clearErrors();
+                          setLoginError('');
                           setFocus('password');
                         }}
                         className={cn(

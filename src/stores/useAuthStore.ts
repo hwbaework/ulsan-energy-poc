@@ -5,6 +5,8 @@ import type { Persona } from '@/lib/persona';
 import { localSafeStorage } from '@/lib/ssr-storage';
 import { DEMO_COMPANIES, JOINED_ONLY_COMPANY, demoCompany } from '@/data/companies';
 import { COMPANIES, USERS } from '@/mocks/poc/adminFixtures';
+import { INITIAL_PASSWORD } from '@/data/members';
+import { LOGIN_MESSAGE } from '@/lib/validation';
 import { DOC_ADMIN_EMAIL } from '@/data/test-accounts';
 
 /**
@@ -110,16 +112,26 @@ const memberOf = (email: string) => USERS.find((u) => u.email.toLowerCase() === 
 /** 그 기업에 PPA 계약 설비가 있는지 — 화면 구분(PPA 가 있으면 청구서 · 운전 일정 쪽 화면) */
 const hasPpaUnit = (companyId: number) => DEMO_COMPANIES.some((c) => c.id === companyId && c.units.some((u) => u.kind === 'ONSITE'));
 
+/** 테스트 계정 · 역할 기본 계정의 이메일인지(회원 목록에 없어도 들어가는 계정 — 화면설계서용 관리자 등) */
+const isBuiltInEmail = (e: string) =>
+  POC_EXTRA_ACCOUNTS.some((a) => a.user.email === e) || (Object.keys(POC_USERS) as PocRole[]).some((r) => POC_USERS[r].email === e);
+
 /**
- * 로그인할 수 없는 계정이면 그 이유 — 가입 승인 대기 · 정지(회원 또는 소속 기업). 들어갈 수 있으면 null.
- * 회원 목록에 없는 이메일은 막지 않는다(데모 기본 계정으로 들어간다)
+ * 로그인 검사 — 들어갈 수 있으면 null, 아니면 보여 줄 문구(lib/validation LOGIN_MESSAGE).
+ *  1. 없는 계정 · 틀린 비밀번호 → 같은 문구(어느 쪽이 틀렸는지 알려 주지 않는다)
+ *  2. 가입 승인 대기(회원 또는 소속 기업)
+ *  3. 정지(회원 또는 소속 기업)
+ * 비밀번호 — 가입한 사람은 가입 때 정한 값, 그 밖(시드 회원 · 관리자가 등록한 회원 · 테스트 계정)은 초기 비밀번호
  */
-export function loginBlockOf(email: string): string | null {
-  const m = memberOf(email);
+export function checkLogin(email: string, password: string): string | null {
+  const e = email.trim().toLowerCase();
+  const m = memberOf(e);
+  if (!m && !isBuiltInEmail(e)) return LOGIN_MESSAGE.wrong;
+  if (password !== (m?.password || INITIAL_PASSWORD)) return LOGIN_MESSAGE.wrong;
   if (!m) return null;
   const company = COMPANIES.find((c) => c.id === m.companyId);
-  if (m.status === 'PENDING' || company?.status === 'PENDING') return '가입 승인 대기 중인 계정입니다';
-  if (m.status !== 'ACTIVE' || (company && company.status !== 'ACTIVE')) return '정지된 계정입니다';
+  if (m.status === 'PENDING' || company?.status === 'PENDING') return LOGIN_MESSAGE.pending;
+  if (m.status !== 'ACTIVE' || (company && company.status !== 'ACTIVE')) return LOGIN_MESSAGE.suspended;
   return null;
 }
 
