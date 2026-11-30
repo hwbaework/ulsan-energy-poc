@@ -22,7 +22,8 @@ import { TARIFF_YEAR_SEED, cleanBook, type TariffYear, type TariffYearTable } fr
 import { activeWeatherWarnings } from '@/lib/weather-warning';
 import { buildRe100Notifications } from './re100Notifications';
 import { useTradingPocStore } from '@/stores/useTradingPocStore';
-import { canReadMenuPath } from './adminFixtures'; // 관리(ADMIN) 축 목업 + 역할별 메뉴 권한
+import { FIELD_LABEL, useCompanyChangeStore } from '@/stores/useCompanyChangeStore';
+import { COMPANIES, USERS, canReadMenuPath } from './adminFixtures'; // 관리(ADMIN) 축 목업 + 역할별 메뉴 권한
 import { FC_CAPACITY_KW, ORC_CAPACITY_KW, fuelCellAt, fuelCellTodayKwh, orcAt, orcTodayKwh } from '@/lib/heat-plants';
 
 const NOW = '2026-09-15T10:00:00';
@@ -283,12 +284,27 @@ const NOTIFICATION_EVENTS = NOTIFICATION_CATALOG.map((e) => ({
 // 기본값: 웹 알림 전부 켬 · 이메일은 바로 처리해야 하는 것(설비 알림 · 거래 신청 · 가입 신청 · 자동결제 실패)만
 // 저장값은 계정마다(이 아이디의 설정) — 사용자 id 로 나눠 메모리에
 const defaultNotificationSettings = () => NOTIFICATION_CATALOG.map((e) => ({ eventKey: e.key, inAppEnabled: true, emailEnabled: !!e.emailDefault }));
-const NOTIFICATION_SETTINGS_BY_USER: Record<number, { eventKey: string; inAppEnabled: boolean; emailEnabled: boolean }[]> = {};
+// 새로 고쳐도 남게 브라우저 세션에 저장(전에는 메모리라 새로 고치면 사라졌다)
+const NOTIF_SETTINGS_KEY = 'ulsan-notification-settings-v1';
+type NotifSetting = { eventKey: string; inAppEnabled: boolean; emailEnabled: boolean };
+let NOTIFICATION_SETTINGS_BY_USER: Record<number, NotifSetting[]> = {};
+if (typeof window !== 'undefined') {
+  try {
+    NOTIFICATION_SETTINGS_BY_USER = JSON.parse(demoStorage.get(NOTIF_SETTINGS_KEY) ?? '{}') ?? {};
+  } catch {
+    /* 깨졌으면 기본값으로 */
+  }
+}
 const settingsOfMe = () => {
   const uid = useAuthStore.getState().user?.id ?? 0;
-  if (!NOTIFICATION_SETTINGS_BY_USER[uid]) NOTIFICATION_SETTINGS_BY_USER[uid] = defaultNotificationSettings();
+  const base = defaultNotificationSettings();
+  const saved = NOTIFICATION_SETTINGS_BY_USER[uid] ?? [];
+  // 항목표가 늘어도 빠지는 항목이 없게 — 저장된 값 위에 기본값을 깐다
+  NOTIFICATION_SETTINGS_BY_USER[uid] = base.map((b) => saved.find((x) => x.eventKey === b.eventKey) ?? b);
   return NOTIFICATION_SETTINGS_BY_USER[uid];
 };
+/** 이 계정이 웹 알림을 꺼 둔 종류인지 — 꺼 두면 알림 목록 · 안 읽음 수에서 빠진다 */
+const inAppOff = (type: string) => settingsOfMe().find((x) => x.eventKey === type)?.inAppEnabled === false;
 registerMock(/^\/notifications\/event-catalog$/, () => NOTIFICATION_EVENTS);
 registerMock(/^\/notifications\/settings$/, () => settingsOfMe(), 'GET');
 registerMock(/^\/notifications\/settings$/, ({ body }) => {
@@ -300,6 +316,11 @@ registerMock(/^\/notifications\/settings$/, ({ body }) => {
       cur.inAppEnabled = !!s.inAppEnabled;
       cur.emailEnabled = !!s.emailEnabled;
     }
+  }
+  try {
+    demoStorage.set(NOTIF_SETTINGS_KEY, JSON.stringify(NOTIFICATION_SETTINGS_BY_USER));
+  } catch {
+    /* 저장 못 하면 이번 화면에서만 */
   }
   return {};
 }, 'PUT');
@@ -402,6 +423,26 @@ const RESOLVE_NOTIFICATIONS = NOTIFICATION_CATALOG.filter((e) => RESOLVE_MESSAGE
 /** 데모 건에서 만드는 RE100 알림 종류 — 거래 · 변경 · 해지 · 청구서(발행 예정 · 발행) · 세금계산서 등록 */
 const GENERATED_KEYS = new Set(NOTIFICATION_CATALOG.filter((e) => /^(TRADING_|PPA_CONTRACT_|SELF_CONTRACT_|TAX_INVOICE$|INVOICE$|INVOICE_DUE$)/.test(e.key)).map((e) => e.key));
 const RE100_KEYS = new Set(NOTIFICATION_CATALOG.filter((e) => e.domain === 'RE100').map((e) => e.key));
+/** 관리 알림 — 가입 신청 · 기업 정보 변경 요청. 샘플 문구가 아니라 기업 관리 · 회원 관리의 지금 대기 건에서 만든다(새로 가입하면 알림이 생기고, 승인 · 반려하면 사라진다) */
+const ADMIN_GENERATED_KEYS = new Set(['SIGNUP_COMPANY', 'SIGNUP_MEMBER', 'COMPANY_CHANGE']);
+const hashId = (base: number, text: string) => base + [...text].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 90_000, 0);
+function buildAdminNotifications(): { id: number; type: string; message: string; createdAt: string }[] {
+  const out: { id: number; type: string; message: string; createdAt: string }[] = [];
+  const kindLabel = (t: string) => (t === 'COMPANY_ADMIN' ? '기업 관리자' : '기업 회원');
+  for (const u of USERS) {
+    if (u.status !== 'PENDING') continue;
+    const company = COMPANIES.find((x) => x.id === u.companyId);
+    // 기업도 승인 전이면 '기업 가입 신청'(기업과 첫 계정이 함께), 기업은 승인됐으면 '회원 가입 신청'
+    const type = company?.status === 'PENDING' ? 'SIGNUP_COMPANY' : 'SIGNUP_MEMBER';
+    out.push({ id: hashId(700_000, type + u.email), type, message: `${u.companyName} ${u.name} — ${kindLabel(u.accountType)}`, createdAt: u.createdAt });
+  }
+  for (const r of useCompanyChangeStore.getState().requests) {
+    if (r.status !== 'PENDING') continue;
+    const what = r.changes.map((x) => FIELD_LABEL[x.key as keyof typeof FIELD_LABEL] ?? x.key).join(', ');
+    out.push({ id: hashId(800_000, 'COMPANY_CHANGE' + r.id), type: 'COMPANY_CHANGE', message: `${r.companyName} — ${what} 변경, 새 사업자등록증 첨부`, createdAt: r.requestedAt });
+  }
+  return out;
+}
 /** 만든 알림의 읽음 표시 — 다시 만들어도 남게 id 로 */
 const READ_GENERATED = new Set<number>();
 /** 발전사업자 계정이 받는 정산 쪽 알림(한일튜브) */
@@ -422,7 +463,7 @@ const myNotifications = () => {
   };
   // 1. 항목표 샘플 — 거래 · 변경 · 해지는 빼고(아래 2에서 데모 건마다), 발전사업자는 한일튜브 정산 쪽만.
   //    종류별 샘플 알림은 화면설계서용에만 — 운영용은 실제 데이터에서 생긴 알림(2 · 3)만 받는다(lib/demo-mode)
-  const sample = (isDocMode() ? [...NOTIFICATIONS, ...RESOLVE_NOTIFICATIONS] : []).filter((n) => !GENERATED_KEYS.has(n.type) && allowed(n.type))
+  const sample = (isDocMode() ? [...NOTIFICATIONS, ...RESOLVE_NOTIFICATIONS] : []).filter((n) => !GENERATED_KEYS.has(n.type) && !ADMIN_GENERATED_KEYS.has(n.type) && allowed(n.type))
     .filter((n) => account !== 'generator' || !RE100_KEYS.has(n.type) || !!GENERATOR_BILLING[n.type])
     .map((n) => (account === 'generator' && GENERATOR_BILLING[n.type] ? { ...n, ...GENERATOR_BILLING[n.type] } : n));
   // 2. 거래 · 변경 · 해지 — 데모 건마다 하나씩(목록의 줄과 1:1). 받는 쪽에만 — 내가 보낸 일은 내 알림에 오지 않는다(2026-11-19 사용자, 메일도 같음)
@@ -445,6 +486,21 @@ const myNotifications = () => {
       isRead: READ_GENERATED.has(g.id),
       createdAt: g.createdAt,
     }));
+  // 2-1. 가입 신청 · 기업 정보 변경 요청 — 관리자에게만, 지금 대기 중인 건마다
+  const adminGenerated =
+    account === 'admin'
+      ? buildAdminNotifications()
+          .filter((g) => allowed(g.type))
+          .map((g) => ({
+            id: g.id,
+            type: g.type,
+            title: NOTIFICATION_CATALOG.find((e) => e.key === g.type)?.name ?? g.type,
+            message: g.message,
+            link: undefined as string | undefined,
+            isRead: READ_GENERATED.has(g.id),
+            createdAt: g.createdAt,
+          }))
+      : [];
   // 3. 기상특보 — 기상청 실시간. 울산동부 · 울산서부에 지금 발효 중인 태풍 · 호우 경보만(없으면 0건)
   // 재난 경보는 이동할 화면이 없어(notifPathOf null) allowed 로 거르지 않는다 — 발전소를 보는 회원 전체가 받는다
   const weather = activeWeatherWarnings()
@@ -457,7 +513,9 @@ const myNotifications = () => {
   // 항목표 순서(묶음)대로, 같은 종류 안에서는 최근 것부터
   const order = new Map(NOTIFICATION_CATALOG.map((e, i) => [e.key, i]));
   const liveTypes = new Set(weather.map((w) => w.type));
-  return [...sample.filter((n) => !(WEATHER_KEYS.has(n.type) && liveTypes.has(n.type))), ...generated, ...weather]
+  return [...sample.filter((n) => !(WEATHER_KEYS.has(n.type) && liveTypes.has(n.type))), ...generated, ...adminGenerated, ...weather]
+    // 알림 설정에서 웹 알림을 꺼 둔 종류는 받지 않는다(전에는 꺼도 왔다)
+    .filter((n) => !inAppOff(n.type))
     // 항목표 샘플도 같은 규칙 — '보낸 → 받는' 이면 받는 쪽에만, '기업 · 관리자'(청구서 발행처럼 양측)면 그 둘에만(2026-11-19, 11-20)
     .filter((n) => {
       if (!n.message.includes(' : ')) return true; // 보낸 쪽 없는 알림(발행 예정 등)은 위에서 계정으로 걸렀다

@@ -239,7 +239,7 @@ export function InverterDetailSection({ inverters, flush }: { inverters: Inverte
                               </span>
                             </div>
                             <div className="flex items-center justify-between">
-                              <span className="text-xs text-slate-400">마지막 수집</span>
+                              <span className="text-xs text-white">최근 수집</span>
                               <span className="text-xs text-slate-300">{fmtHm(inv.lastDataAt)}</span>
                             </div>
                             {inv.statusMessages.length > 0 && (

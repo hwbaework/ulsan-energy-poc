@@ -128,7 +128,7 @@ function InvoiceEditor({ b }: { b: Bill }) {
           <>
             {/* 청구일 — 오늘부터(과거 못 고름). 미래면 [발행]해도 그날 기업에 나간다 */}
             <div className="space-y-1.5">
-              <Input label="청구일" type="date" min={todayDate()} value={b.issueDate} error={b.issueDate && b.issueDate < todayDate() ? '오늘 이후' : undefined} onChange={(e) => save(key, { issueDate: e.target.value })} />
+              <Input label="청구일" type="date" min={todayDate()} value={b.issueDate} error={b.issueDate && b.issueDate < todayDate() ? '금일 이후' : undefined} onChange={(e) => save(key, { issueDate: e.target.value })} />
               {b.issueDate > todayDate() && <p className="text-sm font-semibold text-white">{b.issueDate}에 발행됩니다</p>}
             </div>
             <Input

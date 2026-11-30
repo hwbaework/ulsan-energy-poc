@@ -41,6 +41,8 @@ import {
 } from 'lucide-react';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useTradingPocStore } from '@/stores/useTradingPocStore';
+import { PRE_CONTRACT_HOME, PRE_CONTRACT_MENU, hasEverContracted, isPreContractPath } from '@/lib/pre-contract';
 import { useMyAccount } from '@/hooks/org/useCompanyRole';
 import { canReadMenuPath } from '@/mocks/poc/adminFixtures';
 import { getPersona, usePersonaOverride, PERSONA_HOME, type Persona } from '@/lib/persona';
@@ -819,14 +821,33 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     if (!myMenuCodes || myMenuCodes.length === 0) return null;
     return new Set(myMenuCodes);
   }, [myMenuCodes]);
+  // 계약 전 기업 — 가입만 하고 계약한 적이 없으면 계약으로 가는 길만 연다(lib/pre-contract). 관리자는 해당 없음.
+  // 전력거래 저장소를 브라우저 저장에서 되살린 뒤에 판단한다 — 화면에서 새로 승인된 계약이 되살아나기 전에 막지 않게
+  const [tradeReady, setTradeReady] = useState(false);
+  useEffect(() => {
+    void Promise.resolve(useTradingPocStore.persist.rehydrate()).then(() => setTradeReady(true));
+  }, []);
+  const tradeContracts = useTradingPocStore((s) => s.contracts);
+  const preContract = persona !== 'admin' && tradeReady && !!user && !hasEverContracted(tradeContracts, user.companyId);
+  useEffect(() => {
+    // 주소로 직접 들어와도 계약 뒤의 화면은 볼 수 없다 — 처음 화면(컨설팅 홈)으로
+    if (preContract && !isPreContractPath(pathname)) router.replace(PRE_CONTRACT_HOME);
+  }, [preContract, pathname, router]);
+
   const visibleItems = useMemo(() => {
     let items = filterByPersona(GNB_ITEMS, persona);
     items = filterByMenuPermission(items, allowedMenus);
     if (persona === 'generator' && !generatorHasPlants) {
       items = items.filter((item) => item.label !== '통합관제');
     }
+    // 계약 전 기업 — 위 메뉴는 RE100 · 설정만(통합관제 · E-데이터마켓은 메뉴에서 빠진다), RE100 을 누르면 컨설팅 홈으로
+    if (preContract) {
+      items = items
+        .filter((item) => item.menuCode === 'RE100' || item.to === '/org')
+        .map((item) => (item.menuCode === 'RE100' ? { ...item, toByPersona: { ...item.toByPersona, [persona]: PRE_CONTRACT_HOME } } : item));
+    }
     return items;
-  }, [persona, generatorHasPlants, allowedMenus]);
+  }, [persona, generatorHasPlants, allowedMenus, preContract]);
   const activeGnb = useMemo(
     () => findActiveGnbItem(pathname, visibleItems, persona),
     [pathname, visibleItems, persona],
@@ -859,6 +880,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     if (isTradingGnb && persona !== 'admin') {
       children = filterChildrenByContractType(children, hasLease, hasDirect);
     }
+    // 계약 전 기업 — 왼쪽 메뉴도 계약 전에 열리는 것만(거래 신청 · 거래 이력 · 컨설팅 · 무료진단 · 교육)
+    if (preContract) children = children.filter((ch) => PRE_CONTRACT_MENU.has(ch.to));
     if (persona === 'consultant' && pendingRequestCount > 0) {
       children = children.map((c) =>
         c.to === '/consulting/consulting-requests' ? { ...c, badge: pendingRequestCount } : c,
@@ -873,12 +896,15 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       children = children.map((c) => (c.to === '/platform/trading/approvals' ? { ...c, badge: pendingChangeCount } : c));
     }
     return children;
-  }, [resolvedChildren, activeGnb, hasLease, hasDirect, persona, pendingRequestCount, pendingChangeCount, user?.roles]);
+  }, [resolvedChildren, activeGnb, hasLease, hasDirect, persona, pendingRequestCount, pendingChangeCount, user?.roles, preContract]);
   const hasSidebar = !!activeChildren && activeChildren.length > 0;
   const isFullscreenMap = FULLSCREEN_MAP_PATHS.includes(pathname);
   const isIframe = IFRAME_PATHS.includes(pathname);
 
-  if (!hydrated || !authHydrated || !user) {
+  // 기업 계정은 계약 이력을 확인한 뒤에 그린다 — 계약 전 기업에게 막힌 화면이 잠깐이라도 보이지 않게
+  const waitingTrade = persona !== 'admin' && !tradeReady;
+  const blockedHere = preContract && !isPreContractPath(pathname);
+  if (!hydrated || !authHydrated || !user || waitingTrade || blockedHere) {
     return <div className="min-h-screen app-backdrop" />;
   }
 

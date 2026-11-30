@@ -422,7 +422,7 @@ export default function CompaniesPage() {
                   bizCategory: formBizCategory,
                   address: formAddress,
                 });
-                if (!addLicenseName) errs.license = '사업자등록증을 올려 주세요';
+                if (!addLicenseName) errs.license = '사업자등록증을 업로드해 주세요';
                 if (Object.keys(errs).length > 0) {
                   setAddErrors(errs);
                   return;
@@ -517,7 +517,7 @@ export default function CompaniesPage() {
               const members = (usersData?.content ?? []).filter((u) => (u.companyName ?? '') === detailRow.name);
               return (
                 <div>
-                  <p className="mb-2 text-sm font-medium text-accent">소속 멤버 ({members.length})</p>
+                  <p className="mb-2 text-sm font-medium text-accent">소속 회원 ({members.length})</p>
                   {members.length > 0 ? (
                     <div className="overflow-hidden rounded-lg border border-white/[0.06]">
                       <table className={TABLE}>
@@ -539,7 +539,7 @@ export default function CompaniesPage() {
                     </div>
                   ) : (
                     <p className="rounded-lg border border-white/[0.06] px-3 py-4 text-center text-sm text-slate-500">
-                      소속 멤버가 없습니다
+                      소속 회원가 없습니다
                     </p>
                   )}
                 </div>

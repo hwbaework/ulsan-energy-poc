@@ -46,7 +46,7 @@ export default function OrgInfoPage() {
 
   const companyId = user?.companyId ?? 0;
   const { data: company, isLoading } = useCompany(companyId);
-  // 기업 것은 기업 정보에서 — PPA 운전 일정 · 결제 수단. 고치는 건 기업 관리자만, 소속 멤버는 보기(2026-10-15)
+  // 기업 것은 기업 정보에서 — PPA 운전 일정 · 결제 수단. 고치는 건 기업 관리자만, 소속 회원는 보기(2026-10-15)
   useHydrateTradingPoc();
   const isCompanyAdmin = useIsCompanyAdmin();
   const hasPpa = useTradingPocStore((s) =>
@@ -148,7 +148,7 @@ export default function OrgInfoPage() {
       const licenseChanges = changes.filter((c) => LICENSE_FIELDS.includes(c.key));
       const directChanges = changes.filter((c) => !LICENSE_FIELDS.includes(c.key));
       if (licenseChanges.length > 0 && !pendingLicense) {
-        addToast('error', '상호 · 대표자 · 업태 · 종목 · 주소가 바뀌면 새 사업자 등록증을 올려 주세요');
+        addToast('error', '상호 · 대표자 · 업태 · 종목 · 주소가 바뀌면 새 사업자 등록증을 업로드해 주세요');
         return;
       }
       if (directChanges.length > 0) {
@@ -361,12 +361,12 @@ export default function OrgInfoPage() {
       {/* 정산 계좌 — 데이터마켓에서 받을 금액이 들어오는 계좌 */}
       {persona !== 'admin' && <SettleAccountCard companyId={companyId} companyName={company?.name ?? ''} businessNumber={company?.businessNumber ?? ''} canEdit={isCompanyAdmin} />}
 
-      <SectionCard title={`소속 멤버 (${members.length})`} noPadding>
+      <SectionCard title={`소속 회원 (${members.length})`} noPadding>
         <DataTable
           columns={memberCols}
           data={members}
           rowKey={(m) => m.email}
-          emptyMessage="소속 멤버가 없습니다"
+          emptyMessage="소속 회원가 없습니다"
         />
       </SectionCard>
     </div>
