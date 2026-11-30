@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { DOC_FILE } from '@/data/documents';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { ssrSafeStorage } from '@/lib/ssr-storage';
@@ -51,7 +52,7 @@ interface State {
   reject: (id: number, note: string, at: string) => void;
 }
 
-const SEED_VERSION = 6; // 6 — 2026-11-30 한길 기업 id 2(다른 시드와 같게). 5 — 업태 · 종목이 필수가 되어 데모 요청은 종목 변경 하나. 4 — 데모 요청은 등록증 항목(업태 · 종목). 3 — 등록증 파일. 2 — 데모 변경 요청 한 건
+const SEED_VERSION = 7; // 7 — 2026-11-30 사업자등록증 샘플 위치(public/docs/samples). 6 — 6 — 2026-11-30 한길 기업 id 2(다른 시드와 같게). 5 — 업태 · 종목이 필수가 되어 데모 요청은 종목 변경 하나. 4 — 데모 요청은 등록증 항목(업태 · 종목). 3 — 등록증 파일. 2 — 데모 변경 요청 한 건
 /** 데모 — 한길 기업 관리자(이수용)가 종목을 새 등록증과 함께 바꾼 요청(검토 대기) */
 const SEED: CompanyChangeRequest[] = [
   {
@@ -62,7 +63,7 @@ const SEED: CompanyChangeRequest[] = [
       { key: 'bizCategory', before: '플라스틱 제품', after: '플라스틱 제품, 금속 가공' },
     ],
     fileName: '사업자등록증_한길.webp',
-    fileUrl: '/samples/biz-license-sample.webp',
+    fileUrl: DOC_FILE.bizLicenseSample,
     requestedAt: '2026-10-14T16:20:00',
     requestedBy: '이수용',
     status: 'PENDING',

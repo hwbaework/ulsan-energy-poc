@@ -427,15 +427,15 @@ export const MOCK_EDU_REPORTS: EduReport[] = [
     attachments: [
       {
         name: 'RE100 Technical Criteria (한국어판, 2025.3.24)',
-        url: '/reference/re100-technical-criteria-kr-2025.pdf',
+        url: '/docs/official/re100/re100-technical-criteria-kr-2025.pdf',
       },
       {
         name: 'RE100 Reporting Guidance 2026',
-        url: '/reference/re100-reporting-guidance-2026.pdf',
+        url: '/docs/official/re100/re100-reporting-guidance-2026.pdf',
       },
       {
         name: 'RE100 Accountability Guidance 2026',
-        url: '/reference/re100-accountability-guidance-2026.pdf',
+        url: '/docs/official/re100/re100-accountability-guidance-2026.pdf',
       },
     ],
     questions: [
@@ -501,7 +501,7 @@ export const MOCK_EDU_REPORTS: EduReport[] = [
         ],
         images: [
           {
-            url: '/reference/kre100-flow/flow-1-green-premium.png',
+            url: '/docs/official/re100/kre100-flow/flow-1-green-premium.png',
             caption: '녹색프리미엄 거래 흐름',
           },
         ],
@@ -512,7 +512,7 @@ export const MOCK_EDU_REPORTS: EduReport[] = [
           '기업 등 전기소비자가 재생에너지 공급인증서(REC)를 직접 구매하는 방식입니다. 예공단 거래 플랫폼을 통해 발전사업자의 REC를 사들이고, 그만큼 재생에너지를 사용한 것으로 인정받습니다.',
         ],
         images: [
-          { url: '/reference/kre100-flow/flow-2-rec.png', caption: '인증서(REC) 구매 흐름' },
+          { url: '/docs/official/re100/kre100-flow/flow-2-rec.png', caption: '인증서(REC) 구매 흐름' },
         ],
       },
       {
@@ -521,7 +521,7 @@ export const MOCK_EDU_REPORTS: EduReport[] = [
           '한국전력공사를 중개로 재생에너지 발전사업자와 전기소비자가 전력구매계약(PPA)을 체결하는 방식입니다. 한전이 중간에서 전력을 전달하므로 계약 구조가 상대적으로 단순합니다.',
         ],
         images: [
-          { url: '/reference/kre100-flow/flow-3-third-party-ppa.png', caption: '제3자 PPA 흐름' },
+          { url: '/docs/official/re100/kre100-flow/flow-3-third-party-ppa.png', caption: '제3자 PPA 흐름' },
         ],
       },
       {
@@ -529,7 +529,7 @@ export const MOCK_EDU_REPORTS: EduReport[] = [
         body: [
           '재생에너지 전기공급사업자와 전기소비자가 한전 중개 없이 직접 전력거래계약(PPA)을 체결하는 방식입니다. 통상 장기 고정가격으로 계약해 전력비 변동 위험을 줄일 수 있으며, 계약 체결은 운영기관인 전력거래소에서 진행합니다.',
         ],
-        images: [{ url: '/reference/kre100-flow/flow-4-direct-ppa.png', caption: '직접 PPA 흐름' }],
+        images: [{ url: '/docs/official/re100/kre100-flow/flow-4-direct-ppa.png', caption: '직접 PPA 흐름' }],
       },
       {
         heading: '이행수단 ⑤ 자가소비',
@@ -538,7 +538,7 @@ export const MOCK_EDU_REPORTS: EduReport[] = [
           '위 5가지 이행수단은 모두 CDP(한국 CDP)와 협력하여 글로벌 RE100에서도 인정됩니다.',
         ],
         images: [
-          { url: '/reference/kre100-flow/flow-5-self-consume.png', caption: '자가소비 흐름' },
+          { url: '/docs/official/re100/kre100-flow/flow-5-self-consume.png', caption: '자가소비 흐름' },
         ],
       },
       {
@@ -551,7 +551,7 @@ export const MOCK_EDU_REPORTS: EduReport[] = [
           '5단계 — RE100·CSR 등 활용: 발급받은 확인서를 RE100 이행, CSR, 기업 마케팅 등에 활용합니다.',
         ],
         images: [
-          { url: '/reference/kre100-flow/flow-0-procedure.png', caption: 'K-RE100 참여절차 5단계' },
+          { url: '/docs/official/re100/kre100-flow/flow-0-procedure.png', caption: 'K-RE100 참여절차 5단계' },
         ],
       },
     ],
@@ -564,7 +564,7 @@ export const MOCK_EDU_REPORTS: EduReport[] = [
     attachments: [
       {
         name: '신·재생에너지 설비의 지원 등에 관한 규정 (기후에너지환경부고시 제2025-61호, 2025.12.24)',
-        url: '/reference/knrec-newenergy-support-2025-61.hwp',
+        url: '/docs/official/re100/knrec-newenergy-support-2025-61.hwp',
       },
     ],
     questions: [

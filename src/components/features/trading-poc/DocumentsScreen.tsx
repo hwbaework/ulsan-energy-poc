@@ -19,10 +19,11 @@ import { kindLabel } from './meta';
 import { PageHeader, cell, cellNum } from './Bits';
 import { DocumentSheet, periodOf } from './DocumentSheet';
 import { BillingPaper, UploadButton } from './BillingPaper';
+import { DOC_FILE } from '@/data/documents';
 import { useLocationSearch } from '@/lib/use-location-search';
 
 /** 계약서 원문(양식) — 계약서는 이 PDF */
-export const CONTRACT_PDF = '/docs/lease-contract-template.pdf';
+export const CONTRACT_PDF = DOC_FILE.contractTemplate;
 export const isContractDoc = (d: TradeDocument) => d.category === 'CONTRACT' || d.category === 'SIGNED';
 export const docsBase = (admin: boolean) => (admin ? '/platform/ppa/documents' : '/generator/ppa/documents');
 

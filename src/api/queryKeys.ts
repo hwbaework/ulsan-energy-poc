@@ -239,7 +239,6 @@ export const tradingKeys = {
   matches: (requestId: number) => [...tradingKeys.all, 'matches', requestId] as const,
   leaseProposal: (id: number) => [...tradingKeys.all, 'lease-proposal', id] as const,
   allMatches: (filters?: object) => [...tradingKeys.all, 'all-matches', filters] as const,
-  marketPrices: (filters?: object) => [...tradingKeys.all, 'market-prices', filters] as const,
   recTransactions: (filters?: object) => [...tradingKeys.all, 'rec-transactions', filters] as const,
 };
 

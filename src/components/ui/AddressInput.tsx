@@ -5,10 +5,11 @@ import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import { LIMIT } from '@/lib/field-limits';
+import { EXTERNAL } from '@/lib/external-services';
 
 /**
  * 기업 주소 — [주소 검색]으로 도로명 주소를 고르고, 상세 주소(동 · 호 등)는 직접 쓴다(2026-11-24 사용자).
- * 검색은 카카오(다음) 우편번호 서비스 — 키 없이 쓰는 공개 주소 검색 창(https://postcode.map.daum.net/guide). 누르면 스크립트를 한 번 받아 창을 연다.
+ * 검색은 카카오(다음) 우편번호 서비스 — 키 없이 쓰는 공개 주소 검색 창(https://postcode.map.kakao.com/guide). 누르면 스크립트를 한 번 받아 창을 연다.
  * 값은 지금처럼 글자 하나('도로명 주소 상세 주소') — 저장 칸을 나누지 않는다. 이미 저장된 주소는 통째로 기본 주소에 들어간다.
  */
 declare global {
@@ -17,7 +18,8 @@ declare global {
   }
 }
 
-const SCRIPT = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+// 스크립트 주소는 lib/external-services 한 곳 — 2026-11-30 t1.daumcdn.net 종료로 t1.kakaocdn.net
+const SCRIPT = EXTERNAL.kakaoPostcodeScript;
 let loading: Promise<void> | null = null;
 function loadPostcode(): Promise<void> {
   if (typeof window === 'undefined') return Promise.reject(new Error('no window'));

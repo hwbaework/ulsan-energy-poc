@@ -10,10 +10,13 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { ssrSafeStorage } from '@/lib/ssr-storage';
-import { KW, demoCompany } from '@/constants/demo-companies';
-import { HOLIDAYS_SEED, OP_RULE_DEFAULT, dayStatus, offAt, weekdayOf, WEEKDAY, type DayStatus } from '@/lib/op-calendar';
+import { demoCompany } from '@/data/companies';
+import { DM_CONSENT_SEED, DM_SELLER_SEED, DM_TRADE_SEED } from '@/data/data-market';
+import { ppaDayStatus, unitMonthDays } from '@/lib/generation';
+import type { PlantContractKind } from '@/types/monitoring';
+import { offAt, weekdayOf, WEEKDAY } from '@/lib/op-calendar';
 
-export const DM_SEED_VERSION = 18; // 18 — 2026-11-30 용인금속 304 kW. 17 — 17 — 판매 중지 예약 기업을 태성산업에서 용인금속으로(2026-11-16 사용자). 16 — 판매 중지 · 이용 취소는 금월 말일까지(태성산업 판매 중지 예약, 한길 이용 취소 예약). 15 — 한일튜브 자가소비 · PPA 데이터 따로(설비 · 인버터가 따로), PPA 는 운전 칸
+export const DM_SEED_VERSION = 19; // 19 — 2026-11-30 발전 정보는 통합관제 발전량(lib/generation)에서. 18 — 18 — 2026-11-30 용인금속 304 kW. 17 — 17 — 판매 중지 예약 기업을 태성산업에서 용인금속으로(2026-11-16 사용자). 16 — 판매 중지 · 이용 취소는 금월 말일까지(태성산업 판매 중지 예약, 한길 이용 취소 예약). 15 — 한일튜브 자가소비 · PPA 데이터 따로(설비 · 인버터가 따로), PPA 는 운전 칸
 
 export const DATA_KINDS = ['태양광 발전량'] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
@@ -46,19 +49,11 @@ export interface SellerCompany {
   /** 데이터 시작 달 = 전력거래 계약 시작 달(PERIOD_FROM 보다 늦을 때만). 온실가스 배출원과 같은 범위 */
   from?: string;
 }
-export const DM_SELLERS: SellerCompany[] = [
-  { id: 2, name: demoCompany(2).name, solarKw: KW.HANGIL, from: '2025-05' }, // 계약 CT-2025-0003 시작 2025-05-01
-  { id: 4, companyId: 4, name: demoCompany(4).name, unit: '자가소비', solarKw: KW.HANIL_SELF },
-  { id: 8, companyId: 4, name: demoCompany(4).name, unit: 'PPA', solarKw: KW.HANIL_PPA },
-  { id: 5, name: demoCompany(5).name, solarKw: KW.YONGIN },
-  { id: 6, name: demoCompany(6).name, solarKw: KW.TAESUNG },
-  { id: 7, name: demoCompany(7).name, solarKw: KW.GUNHO },
-];
+export const DM_SELLERS: SellerCompany[] = DM_SELLER_SEED;
 /** 제공 기업 id */
 export const companyOfSeller = (c: SellerCompany) => c.companyId ?? c.id;
 /** PPA 운전 — 기본 규칙(주말 · 공휴일 OFF, 매일 10:00 ~ 17:00 운전)으로 시간마다 꺼졌는지. PPA 설비만 */
-const HOLIDAYS = new Map(Object.values(HOLIDAYS_SEED).flat().map((h) => [h.date, h.name]));
-const ppaDay = (date: string): DayStatus => dayStatus(date, HOLIDAYS, OP_RULE_DEFAULT);
+const ppaDay = ppaDayStatus;
 /** 운전 칸 글자 — ON / OFF(사유) */
 export function runText(date: string, hour?: number): string {
   const d = ppaDay(date);
@@ -136,9 +131,8 @@ const tokenOf = (seed: number) => {
 const randomToken = () => tokenOf(Math.floor(Math.random() * 1_000_000) + 1000);
 const nowIso = () => new Date().toISOString().slice(0, 19);
 
-/* ── 발전 정보 — 발전량 = 설비 용량 × 그 달 하루 평균 발전시간 × 날수 (일조시간 아님) ── */
-/** 울산 월별 하루 평균 발전시간(h) — 1월 ~ 12월 */
-const GEN_HOURS = [3.0, 3.5, 3.9, 4.3, 4.4, 3.8, 3.4, 3.7, 3.4, 3.5, 3.0, 2.8];
+/* ── 발전 정보 — 통합관제 발전량(src/lib/generation.ts)을 그대로 가져온다. 여기서 발전량을 다시 계산하지 않는다(2026-11-30 사용자).
+ *  발전시간 = 발전량 ÷ 설비 용량(일조시간 아님) ── */
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
 /** 2025-03 ~ 2026-09 */
@@ -157,35 +151,19 @@ function months(): { month: string; m: number; days: number; i: number }[] {
   }
   return out;
 }
-/** 같은 기업 · 같은 달이면 늘 같은 작은 흔들림(±3%) */
-const wiggle = (id: number, i: number) => 1 + (((id * 7 + i * 5) % 13) - 6) / 200;
+/** 판매 단위의 발전소 · 계약 유형 — 통합관제 발전량에서 이 설비 몫을 꺼낼 때 쓴다 */
+const plantOfSeller = (c: SellerCompany) => demoCompany(companyOfSeller(c)).plantId;
+const kindOfSeller = (c: SellerCompany): PlantContractKind => (c.unit === 'PPA' ? 'ONSITE' : 'SELF_CONSUMPTION');
 
-/** 달마다 발전시간 · 발전량 — 같은 기업 · 같은 달이면 늘 같은 흔들림(±3%). 온실가스 인벤토리 감축량도 이 값을 쓴다.
- *  PPA 설비는 꺼진 시간(주말 · 공휴일 · 10:00 ~ 17:00 밖)을 뺀 날마다 합 */
-export function generationOf(c: SellerCompany) {
-  if (c.unit === 'PPA') {
-    const days = dailyOf(c.id);
-    return potentialOf(c).map((g) => {
-      const ds = days.filter((x) => x.date.startsWith(g.month));
-      const kwh = ds.reduce((a, x) => a + x.kwh, 0);
-      return { month: g.month, hours: r1(kwh / c.solarKw / (ds.length || 1)), kwh, opDays: ds.filter((x) => x.run).length };
-    });
-  }
-  return potentialOf(c);
-}
-/** 그 달 하루 평균 발전시간 — 데이터 기간 밖(금월 등)도 같은 식. 온실가스 인벤토리 금월 · 금일 감축량에 쓴다 */
-export function genHoursOf(id: number, month: string): number {
-  const [y0 = 2025, m0 = 3] = PERIOD_FROM.split('-').map(Number);
-  const [y = 2025, m = 1] = month.split('-').map(Number);
-  return r1((GEN_HOURS[m - 1] ?? 0) * wiggle(id, (y - y0) * 12 + (m - m0)));
-}
-/** 꺼지지 않았다면의 발전량(설비 용량 × 발전시간 × 날수) */
-function potentialOf(c: SellerCompany): { month: string; hours: number; kwh: number; opDays?: number }[] {
+/** 달마다 발전시간 · 발전량 — 통합관제 발전량의 그 설비 몫. 온실가스 감축량 · 청구서 사용량과 같은 값.
+ *  PPA 설비는 꺼진 시간(주말 · 공휴일 · 10:00 ~ 17:00 밖)이 0 */
+export function generationOf(c: SellerCompany): { month: string; hours: number; kwh: number; opDays?: number }[] {
   return months()
     .filter(({ month }) => !c.from || month >= c.from)
-    .map(({ month, m, days, i }) => {
-      const hours = r1((GEN_HOURS[m - 1] ?? 0) * wiggle(c.id, i));
-      return { month, hours, kwh: Math.round(c.solarKw * hours * days) };
+    .map(({ month, days }) => {
+      const ds = unitMonthDays(plantOfSeller(c), c.solarKw, kindOfSeller(c), month);
+      const kwh = ds.reduce((a, x) => a + x.kwh, 0);
+      return { month, hours: r1(kwh / c.solarKw / days), kwh, ...(c.unit === 'PPA' ? { opDays: ds.filter((x) => x.run).length } : {}) };
     });
 }
 /* ── 상품 — 기업 × 종류. id = 기업 id × 10 + 종류 번호 ── */
@@ -194,80 +172,16 @@ function describe(c: SellerCompany): string {
   return `${c.name}${c.unit ? ` ${c.unit}` : ''} 태양광 ${c.solarKw} kW 시간별 발전량(kWh)`;
 }
 
-/* ── 시간별 발전량(데모 시드) — 수집 단위. 달 발전량(generationOf)을 날마다 · 시간마다 나눈다
- *  · 날: 같은 기업 · 같은 날이면 늘 같은 흔들림(맑음 · 흐림 0.6 ~ 1.1배), 합계는 그 달 발전량과 같게
- *  · 시간: 해 뜨는 시각 ~ 지는 시각 사이 산 모양(정오 최대), 합계는 그 날 발전량과 같게
- *  · 일조시간이 아니라 발전시간(발전량 ÷ 설비 용량) 기준 ── */
-/** 울산 월별 해 뜨는 · 지는 시각(시, 소수) — 1월 ~ 12월 */
-const DAYLIGHT: [number, number][] = [
-  [7.5, 17.7],
-  [7.2, 18.2],
-  [6.7, 18.6],
-  [6.0, 19.0],
-  [5.5, 19.4],
-  [5.2, 19.7],
-  [5.3, 19.7],
-  [5.8, 19.3],
-  [6.2, 18.7],
-  [6.6, 18.0],
-  [7.0, 17.4],
-  [7.4, 17.3],
-];
-/** 0 ~ 1 사이 고정 난수 — 같은 입력이면 같은 값 */
-const noise = (a: number, b: number) => {
-  const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
-  return x - Math.floor(x);
-};
-/** 그 달 하루 발전 모양 — 24칸 비중(합 1) */
-function hourShape(m: number): number[] {
-  const [rise, set] = DAYLIGHT[m - 1] ?? [6, 19];
-  const w = Array.from({ length: 24 }, (_, h) => {
-    const t = (h + 0.5 - rise) / (set - rise);
-    return t <= 0 || t >= 1 ? 0 : Math.pow(Math.sin(Math.PI * t), 1.2);
-  });
-  const sum = w.reduce((a, v) => a + v, 0) || 1;
-  return w.map((v) => v / sum);
-}
+/* ── 시간별 · 날마다 발전량 — 수집 단위. 통합관제 시간별 발전량의 그 설비 몫(합 = 그 날 · 그 달 발전량) ── */
 export interface DayGen {
   date: string;
   kwh: number;
   /** 그 날 발전시간 = 발전량 ÷ 설비 용량 */
   hours: number;
-  /** 0시 ~ 23시 발전량(kWh, 소수 1자리) — 합 = kwh */
+  /** 0시 ~ 23시 발전량(kWh, 소수 1자리) */
   hourly: number[];
   /** PPA 운전한 날인지 — PPA 설비만 */
   run?: boolean;
-}
-/** 달 하나의 날마다 발전량 */
-function daysOf(c: SellerCompany, month: string, monthKwh: number, days: number): DayGen[] {
-  const ppa = c.unit === 'PPA';
-  const m = Number(month.slice(5, 7));
-  const day0 = Number(month.replace('-', '')) * 100;
-  const f = Array.from({ length: days }, (_, i) => 0.6 + 0.5 * noise(c.id, day0 + i + 1));
-  const fs = f.reduce((a, v) => a + v, 0);
-  const shape = hourShape(m);
-  let left = monthKwh;
-  return f.map((v, i) => {
-    const kwh = i === days - 1 ? left : Math.round((monthKwh * v) / fs);
-    left -= kwh;
-    const hourly = shape.map((s) => Math.round(kwh * s * 10) / 10);
-    const peak = hourly.indexOf(Math.max(...hourly));
-    hourly[peak] = Math.round((hourly[peak]! + kwh - hourly.reduce((a, x) => a + x, 0)) * 10) / 10;
-    const date = `${month}-${String(i + 1).padStart(2, '0')}`;
-    if (ppa) {
-      // PPA — 인버터가 꺼진 시간은 데이터가 0(쉬는 날은 종일)
-      const st = ppaDay(date);
-      const on = hourly.map((v, h) => (offAt(st, `${String(h).padStart(2, '0')}:00`) ? 0 : v));
-      const sum = Math.round(on.reduce((a, x) => a + x, 0));
-      return { date, kwh: sum, hours: r1(sum / c.solarKw), hourly: on, run: st.on };
-    }
-    return {
-      date,
-      kwh,
-      hours: r1(kwh / c.solarKw),
-      hourly,
-    };
-  });
 }
 /** 기간 전체 날마다 발전량 — 기업마다 한 번만 계산 */
 const dayCache = new Map<number, DayGen[]>();
@@ -276,7 +190,10 @@ export function dailyOf(companyId: number): DayGen[] {
   if (hit) return hit;
   const c = DM_SELLERS.find((x) => x.id === companyId);
   if (!c) return [];
-  const out = potentialOf(c).flatMap((g) => daysOf(c, g.month, g.kwh, daysIn(g.month)));
+  const out = months()
+    .filter(({ month }) => !c.from || month >= c.from)
+    .flatMap(({ month }) => unitMonthDays(plantOfSeller(c), c.solarKw, kindOfSeller(c), month))
+    .map((d): DayGen => ({ date: d.date, kwh: d.kwh, hours: r1(d.kwh / c.solarKw), hourly: d.hourly, ...(d.run === undefined ? {} : { run: d.run }) }));
   dayCache.set(companyId, out);
   return out;
 }
@@ -443,13 +360,7 @@ export function csvOf(t: DataSheet): string {
  *  취소 섞임: 태성산업(한길 취소) · 건호이엔씨(태성산업 취소)
  *  사는 쪽: 한길 이용 중 2 + 취소 1(다시 신청 가능), 한일튜브(발전사업자 데모 계정 박발전) 이용 중 2 ── */
 function seed(): { consents: Consent[]; trades: DataTrade[] } {
-  const consents: Consent[] = [
-    { sellerId: 7, kind: '태양광 발전량', consentedAt: '2026-06-02T10:00:00' },
-    { sellerId: 5, kind: '태양광 발전량', consentedAt: '2026-06-18T11:00:00', endsAt: '2026-10-31' }, // 용인금속 — 판매 중지 예약
-    { sellerId: 6, kind: '태양광 발전량', consentedAt: '2026-06-25T10:00:00' },
-    { sellerId: 4, kind: '태양광 발전량', consentedAt: '2026-08-28T09:00:00' },
-    { sellerId: 8, kind: '태양광 발전량', consentedAt: '2026-08-28T09:00:00' },
-  ];
+  const consents: Consent[] = DM_CONSENT_SEED.map((x) => ({ ...x }));
   const products = productsOf(consents);
   const by = (id: number) => products.find((d) => d.id === id)!;
   const t = (
@@ -475,19 +386,9 @@ function seed(): { consents: Consent[]; trades: DataTrade[] } {
     cancelledAt,
     ...end,
   });
-  const trades: DataTrade[] = [
-    t(1, by(71), [5, '용인금속'], '2026-06-15T09:00:00'),
-    t(3, by(71), [2, '한길'], '2026-08-01T11:00:00'),
-    t(4, by(61), [5, '용인금속'], '2026-09-20T15:00:00'),
-    t(5, by(41), [2, '한길'], '2026-09-02T09:00:00', '2026-10-01T14:00:00', { endsAt: '2026-10-31', endBy: 'buyer' }),
-    t(8, by(61), [4, '한일튜브'], '2026-09-01T09:00:00'),
-    t(9, by(71), [6, '태성산업'], '2026-07-20T11:00:00', '2026-08-28T16:00:00'),
-    t(10, by(51), [4, '한일튜브'], '2026-06-20T10:00:00', undefined, { endsAt: '2026-10-31', endBy: 'seller' }), // 용인금속 판매 중지 — 말일까지 이용
-    t(11, by(61), [2, '한길'], '2026-07-05T09:00:00', '2026-08-20T17:00:00'),
-    t(12, by(41), [7, '건호이엔씨'], '2026-09-10T10:00:00'),
-    t(13, by(51), [6, '태성산업'], '2026-08-05T13:00:00', undefined, { endsAt: '2026-10-31', endBy: 'seller' }),
-    t(14, by(81), [5, '용인금속'], '2026-09-05T10:00:00'), // 한일튜브 PPA 데이터
-  ];
+  const trades: DataTrade[] = DM_TRADE_SEED.map((r) =>
+    t(r.id, by(r.datasetId), [r.buyerCompanyId, demoCompany(r.buyerCompanyId).name], r.startedAt, r.cancelledAt, r.endsAt ? { endsAt: r.endsAt, endBy: r.endBy } : undefined),
+  );
   return { consents, trades };
 }
 

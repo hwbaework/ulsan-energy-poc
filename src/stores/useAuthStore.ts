@@ -2,8 +2,8 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { User } from '@/types';
 import type { Persona } from '@/lib/persona';
-import { ssrSafeStorage } from '@/lib/ssr-storage';
-import { demoCompany } from '@/constants/demo-companies';
+import { localSafeStorage } from '@/lib/ssr-storage';
+import { demoCompany } from '@/data/companies';
 
 /**
  * POC 인증 스토어 — 서버·쿠키 없이 역할 선택만으로 로그인 처리.
@@ -145,7 +145,7 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'ulsan-poc-auth',
-      storage: createJSONStorage(() => ssrSafeStorage),
+      storage: createJSONStorage(() => localSafeStorage), // 로그인 상태만 로컬 — 브라우저를 닫았다 열어도 남는다(데이터는 세션)
       partialize: (s) => ({ user: s.user, role: s.role, isAuthenticated: s.isAuthenticated }),
       // 데모 계정의 기업명·기업 주소는 코드 값으로 맞춘다 — 저장본이 예전 값(울산 전기사용자(주) 등)이어도 다시 로그인 없이 바뀐다
       merge: (persisted, current) => {

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { ssrSafeStorage } from '@/lib/ssr-storage';
+import { SETTLE_ACCOUNT_SEED } from '@/data/accounts';
 
 /**
  * 정산 계좌 — E-데이터마켓에서 내 데이터를 쓴 금액이 매달 15일에 들어오는 기업 계좌.
@@ -24,13 +25,7 @@ interface State {
 export const BANKS = ['KB국민', '신한', '우리', '하나', 'IBK기업', 'NH농협', 'BNK경남', 'BNK부산', 'SC제일', '카카오뱅크', '토스뱅크'];
 
 const SEED_VERSION = 1; // 1 — 데이터를 파는 기업(한길 · 한일튜브 · 용인금속 · 태성산업 · 건호이엔씨) 계좌
-const SEED: Record<number, SettleAccount> = {
-  2: { bank: 'BNK경남', number: '207-0123-4567-01', holder: '한길', updatedAt: '2025-05-02T10:00:00', updatedBy: '이수용' },
-  4: { bank: 'IBK기업', number: '301-045218-01-012', holder: '한일튜브', updatedAt: '2026-06-01T09:30:00', updatedBy: '박발전' },
-  5: { bank: 'KB국민', number: '612301-04-118204', holder: '용인금속', updatedAt: '2026-06-03T14:10:00', updatedBy: '용인금속 관리자' },
-  6: { bank: 'BNK부산', number: '101-2045-6610-07', holder: '태성산업', updatedAt: '2026-06-05T11:00:00', updatedBy: '태성산업 관리자' },
-  7: { bank: 'NH농협', number: '351-1182-4409-23', holder: '건호이엔씨', updatedAt: '2026-06-08T16:20:00', updatedBy: '건호이엔씨 관리자' },
-};
+const SEED = SETTLE_ACCOUNT_SEED;
 
 export const useSettleAccountStore = create<State>()(
   persist(

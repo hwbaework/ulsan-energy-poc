@@ -1,3 +1,5 @@
+import { DOC_FILE } from '@/data/documents';
+
 /**
  * 컨설팅 › 문서관리 — 컨설팅을 받고 나온 진짜 결과물, RE100 컨설팅 결과보고서(실제 PDF)만.
  * 보고서는 기업당 하나(발전소 하나). 보고서 안에 계약번호가 없으면 빈칸, 발행일은 표지에 있는 데까지(일 없으면 YYYY-MM).
@@ -29,6 +31,6 @@ export const CONSULTING_DOCS: ConsultingDoc[] = [
     issuedAt: '2025-11', // 표지 '2025. 11.' — 일자 없음
     plantIds: [17514], // 한일튜브
     pages: 53,
-    pdf: '/docs/hanil-re100-report-v2.0.pdf',
+    pdf: DOC_FILE.hanilRe100Report,
   },
 ];

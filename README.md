@@ -65,7 +65,7 @@ npm run deploy     # build + wrangler deploy (Cloudflare 로그인 필요)
 
 ## 카본 마켓플레이스 (E-데이터마켓 › 카본 마켓플레이스, 2026-10-08)
 
-연동 · 거래 실행 없음. 공식 공개 정보는 링크로(KRX 시세는 재게시 금지), 기업이 직접 신청 · 신고할 때 쓸 **준비 서류**를 우리 값(기업명 · 주소 · 자가소비 설비 · 월 발전량 · 감축량)으로 채워 미리보기 + PDF. 빈 칸은 '(기업 작성)'. 근거 조사: `docs/카본마켓-조사.md`(로컬, 공식 출처 링크). 서류 내용은 `src/lib/carbon-docs.ts`, 화면은 `src/components/features/carbon/CarbonScreens.tsx`.
+연동 · 거래 실행 없음. 공식 공개 정보는 링크로(KRX 시세는 재게시 금지), 기업이 직접 신청 · 신고할 때 쓸 **준비 서류**를 우리 값(기업명 · 주소 · 자가소비 설비 · 월 발전량 · 감축량)으로 채워 미리보기 + PDF. 빈 칸은 '(기업 작성)'. 서류 내용은 `src/lib/carbon-docs.ts`, 화면은 `src/components/features/carbon/CarbonScreens.tsx`.
 
 | 메뉴 (WBS) | 내용 |
 | --- | --- |
@@ -96,7 +96,7 @@ npm run deploy     # build + wrangler deploy (Cloudflare 로그인 필요)
 - 표 셀 안의 배지는 박스 없이 점 + 글자, 글자 크기는 옆 셀과 같게 — `Design.tsx` 의 `IN_TABLE` 이 자동 처리.
 - 가이드 페이지: `/guide` (메뉴에 없음, URL 로만 접근). 배포 후 `https://ulsanenergypoc.pairwork.net/guide`.
 - 규칙 요약: 발전원 색은 **태양광 노랑 `#F59E0B` · ORC 바이올렛 `#8B5CF6` · 연료전지 파랑 `#3B82F6`** 로 고정(2026-09-22). 화면 아이콘은 lucide(Sun / Flame / BatteryCharging), 지도 핀은 `public/assets/icon/icon_zoom_out_*.svg` 벡터이며 fill 을 `design.ts` 와 같게 유지한다. 상태는 정상 초록·이상감지 빨강 두 가지뿐이고, 지도에서는 이상 발전소의 **핀 자체를 빨강**으로 표시한다(링·펄스 없음). 숫자 KPI 카드에는 아이콘을 붙이지 않는다. 지표는 라벨이 같으면 아이콘도 같다. 퍼센트·이모지는 쓰지 않는다.
-- 화면설계서 작성 표준: [`docs/화면설계서-양식.md`](docs/화면설계서-양식.md)
+- 화면설계서 작성 표준: [`docs/화면설계서_작성양식.md`](docs/화면설계서_작성양식.md)
 - 표·카드 공통 (2026-10-02):
   - 표(`DataTable`)는 자체 둥근 테두리 없이 카드 안에 일직선으로 붙는다. 카드(`SectionCard`) 본문에 표가 바로 들어가면 본문 여백이 자동으로 없어진다 — 화면마다 따로 맞추지 않는다.
   - 카드 제목 옆 건수 표시("n건")는 쓰지 않는다(카드 컴포넌트에서 뺐다). 목록 행 끝에는 "~에서 보기" 같은 글자 대신 화살표(›)만 두고, 행을 누르면 들어간다.

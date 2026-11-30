@@ -7,7 +7,7 @@
 import { registerMock } from './registry';
 import { DX_SENSORS, DX_SAFETY_MODEL, isDxTarget, kst, type DxFeature, type DxLatest, type DxRiskLevel, type DxSafety, type DxSensor } from '@/lib/dx';
 import { LASEE_PLANTS } from '@/constants/plant-mapping';
-import { DEMO_COMPANIES, demoCapacityKw } from '@/constants/demo-companies';
+import { DEMO_COMPANIES, demoCapacityKw } from '@/data/companies';
 
 /** 결정적 난수 0~1 */
 const rnd = (a: number, b: number) => {

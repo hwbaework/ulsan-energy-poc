@@ -22,7 +22,7 @@ export interface DemoCompany {
   longitude: number;
   /** 계약 유형별 설비 — 자가소비와 PPA 가 모두 있으면 둘 */
   units: DemoCompanyUnit[];
-  /** 실제 대상 5곳이 아닌 데모 기업(미포테크) — PPA 화면을 보려고 넣었다. 온실가스 · 데이터 마켓 등에는 넣지 않는다 */
+  /** 실제 대상 5곳이 아닌 데모 기업(미포테크) — PPA 화면을 보려고 넣었다. 계약이 있으니 온실가스 배출원 목록에도 다른 기업처럼 뜬다(2026-11-30 사용자: 미포테크까지 한다) */
   demo?: boolean;
 }
 
@@ -40,7 +40,7 @@ export const DEMO_COMPANIES: DemoCompany[] = [
 export const REAL_COMPANIES = DEMO_COMPANIES.filter((c) => !c.demo);
 
 const must = (c: DemoCompany | undefined, key: string | number): DemoCompany => {
-  if (!c) throw new Error(`demo-companies: 없는 기업 ${key}`);
+  if (!c) throw new Error(`data/companies: 없는 기업 ${key}`);
   return c;
 };
 export const demoCompany = (id: number): DemoCompany => must(DEMO_COMPANIES.find((c) => c.id === id), id);

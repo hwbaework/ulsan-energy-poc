@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { ssrSafeStorage } from '@/lib/ssr-storage';
+import { CARD_SEED } from '@/data/cards';
 
 /**
  * 기업 결제 수단 — 기업 카드(법인카드) 여러 장, 그중 하나가 기본 카드(매달 자동결제). 기업 관리자가 추가 · 기본 지정 · 삭제,
@@ -41,31 +42,7 @@ export interface Charge {
 }
 
 const SEED_VERSION = 5; // 5 — 2026-11-30 한길은 기업 id 2 하나(3에 넣던 같은 카드 뺌). 4 — 브라우저에 남은 삭제 상태를 버리고 한일튜브 두 장(기본으로 · 서비스별 결제 카드가 보이게) 복구. 3 — 토스가 주는 값(가린 번호 · 신용/체크 · 개인/법인). 2 — 기업 카드 여러 장 · 기본 카드
-const at = (d: string) => `${d}T09:00:00`;
-const BIN: Record<string, string> = { 신한: '45181500', KB국민: '94110300', 하나: '46179400', 삼성: '53653900', 현대: '43301200' };
-const seedCard = (companyId: number, n: number, cardCompany: string, last4: string, isDefault: boolean, date: string, by: string): CompanyCard => ({
-  id: `card-${companyId}-${n}`,
-  companyId,
-  customerKey: `company-${companyId}-demo`,
-  billingKey: `bk_demo_${companyId}_${n}`,
-  cardCompany,
-  last4,
-  maskedNumber: `${BIN[cardCompany] ?? '43301200'}****${last4.slice(0, 3)}*`,
-  cardType: '신용',
-  ownerType: '법인',
-  isDefault,
-  registeredAt: at(date),
-  registeredBy: by,
-});
-/** 데모 — 데이터를 산 기업마다 법인카드. 한일튜브는 두 장(기본 KB국민) */
-const SEED_CARDS: CompanyCard[] = [
-  seedCard(2, 1, '신한', '4021', true, '2026-06-30', '이수용'),
-  seedCard(4, 1, 'KB국민', '7718', true, '2026-06-15', '박발전'),
-  seedCard(4, 2, '신한', '0932', false, '2026-09-01', '박발전'),
-  seedCard(5, 1, '하나', '3306', true, '2026-06-10', '박용인'),
-  seedCard(6, 1, '삼성', '9152', true, '2026-07-15', '태성산업'),
-  seedCard(7, 1, '현대', '2480', true, '2026-09-01', '건호이엔씨'),
-];
+const SEED_CARDS = CARD_SEED;
 
 interface BillingState {
   version: number;

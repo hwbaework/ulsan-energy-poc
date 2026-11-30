@@ -3,7 +3,6 @@ import { ENDPOINTS } from '@/api/endpoints';
 import type {
   TradingRequest,
   TradingMatch,
-  MarketPrice,
   RecTransaction,
   CreateTradingRequest,
   CreateTradingMatch,
@@ -148,12 +147,6 @@ export async function getLeaseProposalsByGenerator(
   return getApiClient().get(ENDPOINTS.trading.leaseProposalsByGenerator, { generatorCompanyId });
 }
 
-export async function getMarketPrices(params: {
-  from: string;
-  to: string;
-}): Promise<MarketPrice[]> {
-  return getApiClient().get(ENDPOINTS.trading.marketPrices, params);
-}
 
 export async function getRecTransactions(params: {
   plantId: number;

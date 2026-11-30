@@ -180,14 +180,6 @@ export const useAllTradingMatches = (params?: object) => {
   });
 };
 
-export const useMarketPrices = (params: { from: string; to: string }) => {
-  return useQuery({
-    queryKey: tradingKeys.marketPrices(params),
-    queryFn: () => tradingApi.getMarketPrices(params),
-    enabled: !!params.from && !!params.to,
-    staleTime: 60_000,
-  });
-};
 
 export const useRecTransactions = (params: { plantId: number; period: string }) => {
   return useQuery({

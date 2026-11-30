@@ -1,6 +1,8 @@
 // 카본 마켓플레이스 — 근거 · 공식 사이트 · 서식.
 // 우리는 연동 · 신청 · 거래를 하지 않는다. 서식은 법제처 원본 그대로 보여주고 받게 한다(다시 그리거나 채우지 않음).
-// 법령이 바뀌면 관리자가 새 서식을 올린다(stores/useCarbonFormStore). 근거 · 절차는 docs/카본마켓-조사.md 기준.
+// 법령이 바뀌면 관리자가 새 서식을 올린다(stores/useCarbonFormStore). 근거 법령 · 고시는 아래 LAW.
+
+import { DOC_FILE, offsetFormFile, tradeFormFile } from '@/data/documents';
 
 /** 근거 법령 · 고시 */
 export const LAW = {
@@ -58,37 +60,33 @@ export interface CarbonForm {
   xlsName?: string;
 }
 
-const form = (key: string, title: string, no: string, basis: string, file: string): CarbonForm => ({
-  key,
-  title,
-  form: `별지 제${no}호서식`,
-  basis,
-  from: '2025-10-07',
-  pdf: `/docs/${file}.pdf`,
-  hwp: `/docs/${file}.hwpx`,
-});
+/** 별지 한 장 — 파일은 data/documents.ts 의 폴더 규칙(외부사업 지침은 offset-form-{번호}, 거래 고시는 trade-form-{번호}) */
+const form = (key: string, title: string, no: string, basis: string): CarbonForm => {
+  const file = basis === LAW.trade ? tradeFormFile(no) : offsetFormFile(no);
+  return { key, title, form: `별지 제${no}호서식`, basis, from: '2025-10-07', pdf: `${file}.pdf`, hwp: `${file}.hwpx` };
+};
 
 /** 원본 — 서식은 법제처 현행(2025-10-07 시행) 별지, 방법론은 GIR 상쇄등록부에서 받은 파일 */
 export const CARBON_FORMS = {
-  plan: form('plan', '외부사업 사업계획서', '1', LAW.offset, 'offset-plan-form-1'),
-  approval: form('approval', '외부사업 승인/사업계획 변경 신청서', '5', LAW.offset, 'offset-approval-form-5'),
+  plan: form('plan', '외부사업 사업계획서', '1', LAW.offset),
+  approval: form('approval', '외부사업 승인/사업계획 변경 신청서', '5', LAW.offset),
   /** KOC 를 받을 상쇄등록부 보유계정 — 지침 제40조의2 */
-  account: form('account', '외부사업 보유계정 등록신청서', '36', LAW.offset, 'offset-account-form-36'),
+  account: form('account', '외부사업 보유계정 등록신청서', '36', LAW.offset),
   monitoring: {
-    ...form('monitoring', '외부사업 모니터링 보고서', '17', LAW.offset, 'offset-monitoring-form-17'),
+    ...form('monitoring', '외부사업 모니터링 보고서', '17', LAW.offset),
     site: { href: LINKS.ors, label: '상쇄등록부' },
   },
   certify: {
-    ...form('certify', '외부사업 온실가스 감축량 인증신청서', '18', LAW.offset, 'offset-certify-form-18'),
+    ...form('certify', '외부사업 온실가스 감축량 인증신청서', '18', LAW.offset),
     site: { href: LINKS.ors, label: '상쇄등록부' },
   },
   transfer: {
-    ...form('transfer', '외부사업 인증실적 이전 신청서', '22', LAW.offset, 'koc-transfer-form-22'),
+    ...form('transfer', '외부사업 인증실적 이전 신청서', '22', LAW.offset),
     /** 이전 신청서는 상쇄등록부에 낸다 */
     site: { href: LINKS.ors, label: '상쇄등록부' },
   },
   otcReport: {
-    ...form('otcReport', '장외 거래 신고서', '7', LAW.trade, 'otc-report-form-7'),
+    ...form('otcReport', '장외 거래 신고서', '7', LAW.trade),
     /** 신고서는 배출권등록부에 낸다 */
     site: { href: LINKS.etrs, label: '배출권등록부' },
   },
@@ -99,7 +97,7 @@ export const CARBON_FORMS = {
     form: '01B-011-Ver02',
     basis: 'GIR 상쇄등록부 승인 방법론',
     from: '2026-09-02',
-    pdf: '/docs/offset-method-01b-011.pdf',
+    pdf: DOC_FILE.offsetMethod,
     ref: true,
     site: { href: LINKS.orsMethod, label: '방법론 현황' },
   },
@@ -111,23 +109,23 @@ export const CARBON_FORMS = {
     basis: '온실가스종합정보센터 명세서 주요정보',
     from: '2026-11-02',
     pdf: '',
-    xls: '/docs/ghg-target-companies-2025.xls',
+    xls: DOC_FILE.ghgTargetCompanies,
     ref: true,
   },
 } as const satisfies Record<string, CarbonForm>;
 
-/** 외부사업 지침 별지 한 장 — 번호 '11의2' 처럼 '의'가 붙는 것도 있다. 파일은 public/docs/offset-form-{번호}.hwpx · .pdf(법제처 원본) */
+/** 외부사업 지침 별지 한 장 — 번호 '11의2' 처럼 '의'가 붙는 것도 있다. 파일은 public/docs/official/offset-forms/offset-form-{번호}.hwpx · .pdf(법제처 원본) */
 const offsetForm = (no: string, title: string): CarbonForm => {
   const [n, sub] = no.split('의');
-  const file = `offset-form-${sub ? `${n}-${sub}` : n}`;
+  const file = offsetFormFile(no);
   return {
     key: `offset-${no}`,
     title,
     form: `별지 제${n}호${sub ? `의${sub}` : ''}서식`,
     basis: LAW.offset,
     from: '2025-10-07',
-    pdf: `/docs/${file}.pdf`,
-    hwp: `/docs/${file}.hwpx`,
+    pdf: `${file}.pdf`,
+    hwp: `${file}.hwpx`,
   };
 };
 

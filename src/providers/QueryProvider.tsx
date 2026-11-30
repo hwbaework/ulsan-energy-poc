@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PickerOnClick } from './PickerOnClick';
+import { DemoShortcuts } from '@/lib/demo-shortcuts';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -24,6 +25,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <PickerOnClick />
+      <DemoShortcuts />
       {children}
     </QueryClientProvider>
   );

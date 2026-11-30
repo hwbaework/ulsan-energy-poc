@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { cn } from '@/lib/utils';
 import { useToastStore } from '@/stores/useToastStore';
 import { CONSUMERS, CO, useTradingPocStore } from '@/stores/useTradingPocStore';
+import { useCompanies } from '@/hooks/platform/useCompanies';
 import type { PlantContractKind } from '@/types/monitoring';
 import { useTradingRole } from './useTradingRole';
 import { fmtKw, kindLabel } from './meta';
@@ -81,8 +82,9 @@ const KIND_TONE: Record<PlantContractKind, { title: string; btn: string; btnOn: 
   },
 };
 
-/** 기업 선택 — 고르면 기업 주소가 채워진다 */
-const COMPANY_OPTIONS = CONSUMERS.map((c) => ({ value: String(c.id), label: c.name, ...c }));
+/** 기업 선택 — 고르면 기업 주소가 채워진다. 기업 목록을 받기 전에만 쓰는 처음 값(시드 기업) */
+type CompanyOption = { value: string; label: string; id: number; name: string; address: string };
+const SEED_COMPANY_OPTIONS: CompanyOption[] = CONSUMERS.map((c) => ({ value: String(c.id), label: c.name, ...c }));
 
 type Form = {
   consumerPick: string;
@@ -106,6 +108,15 @@ export function TradeRequestsScreen() {
   const submit = useTradingPocStore((s) => s.submitRequest);
   const contractsAll = useTradingPocStore((s) => s.contracts);
   const addToast = useToastStore((s) => s.add);
+  // 기업 선택지 = 지금 가입되어 있는 기업(관리 › 기업 관리의 활성 기업). 새로 가입한 기업도 바로 고를 수 있다(고정 목록 아님, 2026-11-30)
+  const { data: companyPage } = useCompanies();
+  const COMPANY_OPTIONS = useMemo<CompanyOption[]>(() => {
+    const rows = companyPage?.content;
+    if (!rows) return SEED_COMPANY_OPTIONS;
+    return rows
+      .filter((c) => c.id !== CO.SPC.id && c.status === 'ACTIVE')
+      .map((c) => ({ value: String(c.id), label: c.name, id: c.id, name: c.name, address: c.address ?? '' }));
+  }, [companyPage]);
 
   // 관리자만 기업을 고른다. 그 외(계약한 기업이 직접 신청)는 로그인(가입) 값 고정
   const own = role.isAdmin
@@ -172,7 +183,7 @@ export function TradeRequestsScreen() {
   const handleSubmit = () => {
     if (!kind || !valid) return;
     const consumerName = f.consumerName.trim();
-    const consumerId = CONSUMERS.find((c) => c.name === consumerName)?.id ?? 0; // 관리자는 가입한 기업만 고르므로 항상 찾는다
+    const consumerId = picked?.id ?? COMPANY_OPTIONS.find((c) => c.name === consumerName)?.id ?? 0; // 관리자는 가입한 기업만 고르므로 항상 찾는다
     const r = submit({
       kind,
       applicant: role.isAdmin ? 'spc' : 'generator',

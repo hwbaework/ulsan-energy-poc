@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { DEMO_SHORTCUTS, useAltDigit } from '@/lib/demo-shortcuts';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -127,6 +128,7 @@ export default function SignupPage() {
   // Alt + 1 — 지금 단계의 칸을 샘플 값으로 채운다(화면설계서 캡처용, 2026-11-24 사용자). 값은 입력 칸의 안내 글자와 같은 샘플이고 실제 기업이 아니다
   const stepRef = useRef(step);
   stepRef.current = step;
+  const fillRef = useRef<() => void>(() => {});
   useEffect(() => {
     const fill = () => {
       const st = stepRef.current;
@@ -152,16 +154,9 @@ export default function SignupPage() {
       }
       setServerError('');
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'Digit1' || e.code === 'Numpad1')) {
-        e.preventDefault();
-        fill();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    fillRef.current = fill;
+  });
+  useAltDigit(DEMO_SHORTCUTS.pageAction.digit, () => fillRef.current());
   const termsService = watch('termsService');
   const termsPrivacy = watch('termsPrivacy');
   // 약관 보기 팝업 — 어느 약관을 열었는지

@@ -362,7 +362,6 @@ export const ENDPOINTS = {
     agreeLeaseProposal: (id: number) => `${V1}/trading/requests/${id}/lease-proposal/agree`,
     leaseProposalsByGenerator: `${V1}/trading/lease-proposals`,
     declineMatch: (id: number) => `${V1}/trading/matches/${id}/decline`,
-    marketPrices: `${V1}/trading/market-prices`,
     recTransactions: `${V1}/trading/rec-transactions`,
   },
   dashboard: {

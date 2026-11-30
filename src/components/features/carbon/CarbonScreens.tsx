@@ -2,7 +2,7 @@
 
 // E-데이터마켓 › 카본 마켓플레이스 — 연동 · 거래 실행 없음.
 // 공식 공개 정보는 링크로 보내고, 서식은 법제처 원본 그대로 보여주고 받게 한다. 법령이 바뀌면 관리자가 새 서식을 올린다.
-// 근거 · 절차: docs/카본마켓-조사.md (2026-10-08).
+// 근거 · 절차: 법령 · 고시(src/lib/carbon-docs.ts LAW) — 2026-10-08 조사.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, ExternalLink, Pencil, Plus, RotateCcw, Trash2, Upload } from 'lucide-react';

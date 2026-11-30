@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     siteName: '울산 에자자 POC',
     images: [
       {
-        url: 'https://energy.rmsgroup.co.kr/images/og-image.png',
+        url: 'https://energy.rmsgroup.co.kr/images/og-image.jpg',
         width: 1200,
         height: 630,
         alt: 'RMS 에너지 플랫폼',
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: '울산 에자자 POC',
     description: '울산미포 에너지 자급자족 - ESG Energy Platform',
-    images: ['https://energy.rmsgroup.co.kr/images/og-image.png'],
+    images: ['https://energy.rmsgroup.co.kr/images/og-image.jpg'],
   },
 };
 

@@ -9,7 +9,7 @@
 import { registerMock } from './registry';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { ELEC_FACTOR } from '@/lib/constants/emission-factor';
-import { REAL_COMPANIES, demoCapacityKw } from '@/constants/demo-companies';
+import { REAL_COMPANIES, demoCapacityKw } from '@/data/companies';
 import { VOLUNTARY_MARKETS } from '@/mocks/edm/carbon';
 import type {
   Bulletin,
@@ -46,7 +46,7 @@ function apiError(message: string): Error {
 }
 const loginCompanyName = (): string => useAuthStore.getState().user?.companyName ?? '';
 
-/* 실제 대상 기업 5곳 — 태양광 용량(kW, 한일튜브는 자가소비 + PPA). 기업 기준표(demo-companies)에서 가져온다 */
+/* 실제 대상 기업 5곳 — 태양광 용량(kW, 한일튜브는 자가소비 + PPA). 기업 기준표(data/companies)에서 가져온다 */
 const COMPANIES = REAL_COMPANIES.map((c) => ({ name: c.name, capacityKw: demoCapacityKw(c.id), address: c.address }));
 const capacityOf = (name: string) => COMPANIES.find((c) => c.name === name)?.capacityKw ?? 0;
 /** 태양광 감축량(tCO₂eq) — 일 3.4시간 이용 × 일수 × 전력계수 */

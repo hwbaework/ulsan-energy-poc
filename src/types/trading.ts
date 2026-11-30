@@ -37,15 +37,6 @@ export interface TradingMatch {
   createdAt: string;
 }
 
-export interface MarketPrice {
-  id: number;
-  priceDate: string;
-  priceType: string;
-  region: string;
-  price: number;
-  unit: string;
-}
-
 export interface RecTransaction {
   id: number;
   plantId: number;

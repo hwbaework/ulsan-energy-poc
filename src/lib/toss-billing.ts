@@ -14,8 +14,9 @@
  */
 
 import { apiClient } from '@/api/client';
+import { EXTERNAL } from '@/lib/external-services';
 
-const SDK_URL = 'https://js.tosspayments.com/v2/standard';
+const SDK_URL = EXTERNAL.tossPaymentsScript;
 
 export const TOSS_CLIENT_KEY = process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ?? '';
 /** 토스 창을 실제로 띄울 수 있는지 — 클라이언트 키가 있을 때만 */

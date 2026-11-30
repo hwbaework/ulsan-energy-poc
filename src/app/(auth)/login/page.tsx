@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -12,6 +12,7 @@ import { PasswordInput } from '@/components/ui/Input/PasswordInput';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { useAuthStore, roleFromEmail, type PocRole } from '@/stores/useAuthStore';
+import { DEMO_SHORTCUTS, useAltDigit } from '@/lib/demo-shortcuts';
 import { PERSONA_HOME } from '@/lib/persona';
 import { cn } from '@/lib/utils';
 import { ACCOUNT_ICON, type AccountKind } from '@/lib/account-icon';
@@ -62,16 +63,7 @@ function LoginForm() {
   // 펼친 상태를 기억하지 않는다 — 처음 들어온 사람에게 관리자 · 기업 계정이 보이지 않게(2026-11-30 사용자)
   const [testOpen, setTestOpen] = useState(false);
   const toggleTest = () => setTestOpen((v) => !v);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'Digit1' || e.code === 'Numpad1')) {
-        e.preventDefault();
-        toggleTest();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  useAltDigit(DEMO_SHORTCUTS.pageAction.digit, toggleTest);
 
   const { register, handleSubmit, setValue, setFocus } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),

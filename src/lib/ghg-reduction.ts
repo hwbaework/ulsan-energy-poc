@@ -1,5 +1,5 @@
 // 온실가스 인벤토리 — 태양광으로 줄인 탄소(감축량)만 다룬다.
-// · 발전량: 데이터 마켓과 같은 출처(useDataMarketStore.generationOf). 기업이 쓰는 전기 = 발전량 전부(자가소비)
+// · 발전량: 통합관제 발전량(src/lib/generation.ts) — 데이터 마켓 · 청구서와 같은 출처. 기업이 쓰는 전기 = 발전량 전부(자가소비)
 // · 감축량 = 발전량(MWh) × 그 달 적용년도의 전력 배출계수 / 화석에너지 대체 = MWh × TOE 계수 / 소나무 식재 = tCO₂ × 그루 계수
 // · 계수는 관리 › 에너지 설정 한 곳에서 읽는다(없으면 고시 기본값)
 // · 회사 전체 전력 사용량 · 배출량은 다루지 않는다(매월 다르고 파워플래너로만 알 수 있어 임의 값으로 만들지 않음)
@@ -8,7 +8,9 @@ import { PINE_PER_TCO2, TOE_PER_MWH } from '@/lib/constants/env-benefit';
 import { energyNum, useEnergySettings } from '@/hooks/common/useSettings';
 import { GHG_FACTORS, OLD_BASIS, scopeOf, type GhgFactor } from '@/lib/ghg-factors';
 import { useMemo } from 'react';
-import { DM_TODAY, genHoursOf, generationOf } from '@/stores/useDataMarketStore';
+import { DM_TODAY } from '@/stores/useDataMarketStore';
+import { unitMonthDays, unitMonthKwh, unitOf } from '@/lib/generation';
+import type { PlantContractKind } from '@/types/monitoring';
 import { useHydrateTradingPoc, useTradingPocStore } from '@/stores/useTradingPocStore';
 import type { Contract } from '@/types/trading-poc';
 import type { EnergySource } from '@/types/monitoring';
@@ -192,41 +194,39 @@ export interface ReductionRow {
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
-/** 설비별 월 발전량 — 기업 설비 용량 합으로 기업 발전량(데이터 마켓과 같은 식)을 내고 용량 비율로 나눈다.
- *  끝수는 마지막 설비에. 계약 시작 달부터(해지면 해지 달까지)만 */
+/** 계약 유형 — 통합관제 발전량에서 그 설비 몫을 꺼낼 때 */
+const unitKind = (f: Facility): PlantContractKind => (f.kind === 'PPA' ? 'ONSITE' : 'SELF_CONSUMPTION');
+const plantOf = (f: Facility) => f.plantId ?? unitOf(f.companyId, unitKind(f))?.plantId ?? 0;
+/** FIRST_MONTH 부터 끝 달까지 */
+function monthsTo(last: string): string[] {
+  const out: string[] = [];
+  let [y = 2025, m = 3] = FIRST_MONTH.split('-').map(Number);
+  for (;;) {
+    const month = `${y}-${String(m).padStart(2, '0')}`;
+    if (month > last) break;
+    out.push(month);
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return out;
+}
+/** 설비별 월 발전량 — 통합관제 발전량(src/lib/generation.ts)의 그 설비 몫. 청구서 사용량 · 데이터 마켓과 같은 값(PPA 는 꺼진 시간 0).
+ *  금월까지. 계약 시작 달부터(해지면 해지 달까지)만 */
 function facilityMonths(
   facilities: Facility[],
 ): { facility: Facility; month: string; hours: number; kwh: number }[] {
-  const byCompany = [...new Set(facilities.map((f) => f.companyId))];
-  return byCompany.flatMap((id) => {
-    const fs = facilities.filter((f) => f.companyId === id);
-    const kw = fs.reduce((a, f) => a + f.kw, 0);
-    const solarKw = Math.round(kw * 100) / 100;
-    const gen = generationOf({ id, name: fs[0]?.company ?? '', solarKw });
-    // 금월 — 데이터 마지막 달 뒤면 같은 식(설비 용량 × 발전시간 × 날수)으로 한 달 치
-    if (TODAY_MONTH > LAST_MONTH) {
-      const hours = genHoursOf(id, TODAY_MONTH);
-      gen.push({
-        month: TODAY_MONTH,
-        hours,
-        kwh: Math.round(solarKw * hours * daysIn(TODAY_MONTH)),
-      });
-    }
-    return gen.flatMap((g) => {
-      let left = g.kwh;
-      return fs
-        .map((f, i) => {
-          const kwh = i === fs.length - 1 ? left : Math.round((g.kwh * f.kw) / kw);
-          left -= kwh;
-          return { facility: f, month: g.month, hours: g.hours, kwh };
-        })
-        .filter(
-          (r) =>
-            r.month >= r.facility.startMonth &&
-            (!r.facility.endMonth || r.month <= r.facility.endMonth),
-        );
-    });
-  });
+  const months = monthsTo(TODAY_MONTH > LAST_MONTH ? TODAY_MONTH : LAST_MONTH);
+  return facilities.flatMap((f) =>
+    months
+      .filter((month) => month >= f.startMonth && (!f.endMonth || month <= f.endMonth))
+      .map((month) => {
+        const kwh = unitMonthKwh(plantOf(f), f.kw, unitKind(f), month);
+        return { facility: f, month, hours: r1(kwh / f.kw / daysIn(month)), kwh };
+      }),
+  );
 }
 
 /** 금일 — 데이터 마켓 기준일과 같다 */
@@ -236,23 +236,9 @@ const daysIn = (month: string) => {
   const [y = 2025, m = 1] = month.split('-').map(Number);
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 };
-/** 0 ~ 1 사이 고정 난수 — 같은 입력이면 같은 값 */
-const noise = (a: number, b: number) => {
-  const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
-  return x - Math.floor(x);
-};
-/** 설비 달 발전량을 날마다(맑음 · 흐림 0.6 ~ 1.1배, 합 = 그 달). 같은 기업 설비는 같은 날씨 */
-function splitDays(companyId: number, month: string, kwh: number): { date: string; kwh: number }[] {
-  const n = daysIn(month);
-  const day0 = Number(month.replace('-', '')) * 100;
-  const f = Array.from({ length: n }, (_, i) => 0.6 + 0.5 * noise(companyId, day0 + i + 1));
-  const sum = f.reduce((a, v) => a + v, 0);
-  let left = kwh;
-  return f.map((v, i) => {
-    const k = i === n - 1 ? left : Math.round((kwh * v) / sum);
-    left -= k;
-    return { date: `${month}-${String(i + 1).padStart(2, '0')}`, kwh: k };
-  });
+/** 설비의 그 달 날마다 발전량 — 통합관제 발전량의 그 설비 몫(합 = 그 달) */
+function splitDays(f: Facility, month: string): { date: string; kwh: number }[] {
+  return unitMonthDays(plantOf(f), f.kw, unitKind(f), month).map((d) => ({ date: d.date, kwh: d.kwh }));
 }
 
 /** 설비별 일 발전량 — 금일까지 */
@@ -263,8 +249,8 @@ export interface ReductionDay {
   tco2: number;
 }
 export function reductionDays(fx: GhgFactors, facilities: Facility[]): ReductionDay[] {
-  return facilityMonths(facilities).flatMap(({ facility, month, kwh }) =>
-    splitDays(facility.companyId, month, kwh)
+  return facilityMonths(facilities).flatMap(({ facility, month }) =>
+    splitDays(facility, month)
       .filter((d) => d.date <= GHG_TODAY)
       .map((d) => ({ date: d.date, facility, kwh: d.kwh, tco2: r3((d.kwh / 1000) * fx.co2For(d.date)) })),
   );
@@ -276,7 +262,7 @@ function facilityGeneration(facilities: Facility[]) {
     g.month === TODAY_MONTH
       ? {
           ...g,
-          kwh: splitDays(g.facility.companyId, g.month, g.kwh)
+          kwh: splitDays(g.facility, g.month)
             .filter((d) => d.date <= GHG_TODAY)
             .reduce((a, d) => a + d.kwh, 0),
         }

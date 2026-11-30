@@ -6,20 +6,20 @@ import { registerMock, pageOf } from './registry';
 import { NOTIFICATION_CATALOG, notifPathOf, notifResolveNameOf, type NotifAccount } from '@/lib/notification-catalog';
 import { getPersona } from '@/lib/persona';
 import { LASEE_PLANTS } from '@/constants/plant-mapping';
-import { DEMO_COMPANIES, KW, demoCapacityKw, demoCompany } from '@/constants/demo-companies';
+import { DEMO_COMPANIES, KW, demoCapacityKw, demoCompany } from '@/data/companies';
 import { DX_SENSORS } from '@/lib/dx';
+import { ENERGY_SETTINGS_SEED } from '@/data/energy-settings';
+import { dayIndexOf, plantHourlyKw, weatherFactor } from '@/lib/generation';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { LaseeMonitoringPlant } from '@/api/monitoring/monitoring';
 import type { MonitoringConsumer, PlantContractKind, PlantAnomalySummary } from '@/types/monitoring';
 import type { PowerStation } from '@/types/power-station';
 import type { ConsumerSite } from '@/types/consumer';
-import type { MarketPrice } from '@/types/trading';
 import { HOLIDAYS_SEED, type Holiday } from '@/lib/op-calendar';
 import { TARIFF_YEAR_SEED, cleanBook, type TariffYear, type TariffYearTable } from '@/lib/solar-sim';
 import { activeWeatherWarnings } from '@/lib/weather-warning';
 import { buildRe100Notifications } from './re100Notifications';
 import { canReadMenuPath } from './adminFixtures'; // 관리(ADMIN) 축 목업 + 역할별 메뉴 권한
-import { ELEC_FACTOR } from '@/lib/constants/emission-factor';
 import { FC_CAPACITY_KW, ORC_CAPACITY_KW, fuelCellAt, fuelCellTodayKwh, orcAt, orcTodayKwh } from '@/lib/heat-plants';
 
 const NOW = '2026-09-15T10:00:00';
@@ -31,7 +31,7 @@ const PLANT_SPECS: Record<
   number,
   { type: 'SOLAR' | 'ORC' | 'FUEL_CELL'; capacity: number; status: LaseeMonitoringPlant['status']; contract?: PlantContractKind; contracts?: PlantContractKind[]; split?: { kind: PlantContractKind; capacityKw: number }[] }
 > = {
-  // 태양광 6개소 — 용량 · 계약 유형은 기업 기준표(demo-companies)에서. 자가소비와 PPA 가 모두 있으면(한일튜브) 계약별로 나눈다
+  // 태양광 6개소 — 용량 · 계약 유형은 기업 기준표(data/companies)에서. 자가소비와 PPA 가 모두 있으면(한일튜브) 계약별로 나눈다
   ...Object.fromEntries(
     DEMO_COMPANIES.map((c) => {
       const mixed = c.units.length > 1;
@@ -52,7 +52,7 @@ const PLANT_SPECS: Record<
   17602: { type: 'ORC', capacity: ORC_CAPACITY_KW, status: 'NORMAL' }, // ORC — 계약 유형 없음 · 180kW × 12대(사업계획서 p.45, 수령 태그 ORC#1~#12)
 };
 
-function inverter(n: number, capacity: number, ratio: number): LaseeMonitoringPlant['inverters'][number] {
+function inverter(n: number, capacity: number, ratio: number, dailyEnergy: number): LaseeMonitoringPlant['inverters'][number] {
   const power = Math.round(capacity * ratio);
   return {
     number: n,
@@ -63,7 +63,7 @@ function inverter(n: number, capacity: number, ratio: number): LaseeMonitoringPl
     ac: { voltR: 380, voltS: 381, voltT: 379, currentR: 120, currentS: 118, currentT: 121, power },
     powerFactor: 0.98,
     frequency: 60,
-    dailyEnergy: Math.round(capacity * 3.1),
+    dailyEnergy,
     totalEnergy: Math.round(capacity * 1650),
     statusMessages: [], // 비어 있어야 정상. 메시지가 있으면 화면이 알람(경고 배너·빨간 배지)으로 취급한다
   };
@@ -75,6 +75,13 @@ const PLANT_ADDRESS: Record<number, string> = {
   17602: '울산 남구 사평로 119',
 };
 
+/** 오늘(한국 시각) 0시부터 지금 시각까지 발전량 — 발전 이력과 같은 식 */
+function todaySoFarKwh(capacityKw: number, plantId: number): number {
+  const kst = new Date(Date.now() + 9 * 3600_000);
+  const hourNow = kst.getUTCHours();
+  return plantHourlyKw(capacityKw, plantId, kst.toISOString().slice(0, 10)).reduce((a, v, h) => (h <= hourNow ? a + v : a), 0);
+}
+
 export const PLANTS: LaseeMonitoringPlant[] = LASEE_PLANTS.map((p, idx): LaseeMonitoringPlant => {
   const spec = PLANT_SPECS[p.laseeId] ?? { type: 'SOLAR', capacity: 300, status: 'NORMAL', contract: 'SELF_CONSUMPTION' };
   const ratio = spec.status === 'MAINTENANCE' ? 0 : spec.status === 'WARNING' ? 0.42 : 0.68 + (idx % 3) * 0.06;
@@ -84,6 +91,8 @@ export const PLANTS: LaseeMonitoringPlant[] = LASEE_PLANTS.map((p, idx): LaseeMo
   const invCount = spec.type === 'SOLAR' ? Math.max(1, sensorCount) : 2;
   const invCap = Math.round((spec.capacity / invCount) * 100) / 100;
   const invNumbers = Array.from({ length: invCount }, (_, i) => i + 1);
+  // 금일 발전량 — 발전 이력(lib/generation)의 오늘 지금까지 합. 카드와 그래프가 같은 값(따로 두던 '용량 × 3.1' 뺌, 2026-11-30)
+  const todayKwh = spec.type === 'SOLAR' ? todaySoFarKwh(spec.capacity, p.laseeId) : 0;
   return {
     plantId: p.laseeId,
     name: p.name,
@@ -96,14 +105,14 @@ export const PLANTS: LaseeMonitoringPlant[] = LASEE_PLANTS.map((p, idx): LaseeMo
     contractTypes: spec.contracts ?? (spec.contract ? [spec.contract] : undefined),
     // 계약별 용량 — 혼합 계약만 분할, 단일 계약은 설비 전체
     contracts: spec.split ?? (spec.contract ? [{ kind: spec.contract, capacityKw: spec.capacity }] : undefined),
-    dailyEnergy: Math.round(spec.capacity * 3.1 * (ratio > 0 ? 1 : 0.2)),
+    dailyEnergy: todayKwh,
     totalEnergy: Math.round(spec.capacity * 1650),
     connectionStatus: {
       rtuPower: 'ON',
       rtuConnection: spec.status === 'MAINTENANCE' ? 'ERROR' : 'NORMAL',
       inverterConnections: invNumbers.map((n) => ({ number: n, state: n === invCount && spec.status === 'WARNING' ? ('ERROR' as const) : ('NORMAL' as const) })),
     },
-    inverters: invNumbers.map((n) => inverter(n, invCap, ratio)),
+    inverters: invNumbers.map((n) => inverter(n, invCap, ratio, Math.round(todayKwh / invCount))),
   };
 }).map((p) => {
   // 연료전지 · ORC — 목록 · 지도의 현재 출력 · 금일 발전량을 상세 화면(heat-plants)과 같은 값으로
@@ -115,40 +124,7 @@ export const PLANTS: LaseeMonitoringPlant[] = LASEE_PLANTS.map((p, idx): LaseeMo
 });
 
 registerMock(/^\/monitoring\/map\/plants$/, () => PLANTS);
-/** 월별 일사 계수 — 울산 태양광: 봄·초가을이 좋고, 장마(6~7월)·한겨울이 낮다 */
-const SEASON_FACTOR = [0.72, 0.8, 0.98, 1.08, 1.12, 0.92, 0.74, 0.88, 0.96, 0.92, 0.74, 0.66];
-/** 해·월별 날씨 보정 — 2025년은 장마가 길고 4월이 맑았고, 2026년은 5월에 비가 잦고 8월이 맑았다 (연간 비교에서 차이가 보이게) */
-const YEAR_MONTH_WEATHER: Record<string, number> = {
-  '2025-04': 1.1, '2025-06': 0.85, '2025-07': 0.72, '2025-08': 0.95, '2025-11': 0.88,
-  '2026-03': 0.9, '2026-05': 0.76, '2026-06': 1.02, '2026-07': 0.9, '2026-08': 1.08, '2026-09': 0.86,
-  '2024-07': 0.7, '2024-09': 0.82, '2023-07': 0.66, '2023-08': 0.8, '2022-06': 0.78,
-};
-/** 비 오는 날 확률 — 장마철이 높다 */
-const RAIN_PROB = [0.12, 0.12, 0.16, 0.16, 0.18, 0.28, 0.4, 0.28, 0.2, 0.12, 0.14, 0.12];
-/** 결정적 난수 0~1 — 같은 날·같은 발전소면 늘 같은 값 */
-const noise = (n: number, salt: number) => {
-  const x = Math.sin(n * 12.9898 + salt * 78.233) * 43758.5453;
-  return x - Math.floor(x);
-};
-/**
- * 그날의 기상 계수(0.03~1.05). 맑음 0.85~1.05, 흐림 0.45~0.7, 비 0.03~0.25 — 비 오는 날은 발전이 거의 없다.
- * 계절·그 해 월별 날씨까지 곱해서 전년과 금년가 실제처럼 다르게 나온다.
- */
-function weatherFactor(dateStr: string, dayIdx: number, plantId: number): number {
-  const m = Number(dateStr.slice(5, 7)) - 1;
-  const season = SEASON_FACTOR[m] ?? 0.9;
-  const yearMonth = YEAR_MONTH_WEATHER[dateStr.slice(0, 7)] ?? 1;
-  const r = noise(dayIdx, 1); // 날씨는 지역 공통(발전소마다 같은 날 비)
-  // 그 해 그 달이 궂었으면(계수<1) 비 오는 날도 더 잦다
-  const rainProb = (RAIN_PROB[m] ?? 0.15) * (yearMonth < 1 ? 1 + (1 - yearMonth) * 0.8 : 1);
-  let sky: number;
-  if (r < rainProb) sky = 0.03 + noise(dayIdx, 2) * 0.22;
-  else if (r < rainProb + 0.25) sky = 0.45 + noise(dayIdx, 3) * 0.25;
-  else sky = 0.85 + noise(dayIdx, 4) * 0.2;
-  const local = 0.96 + noise(dayIdx, plantId) * 0.08; // 발전소별 미세 차이
-  return Math.min(1.05, season * yearMonth * sky * local);
-}
-
+// 발전 이력 — 발전량 식은 src/lib/generation.ts 한 곳(청구서 · 데이터 마켓 · 온실가스도 같은 값을 쓴다)
 registerMock(/^\/monitoring\/plants\/(\d+)\/history$/, ({ match, query }) => {
   const id = Number(match[1]);
   const plant = PLANTS.find((p) => p.plantId === id) ?? PLANTS[0]!;
@@ -156,16 +132,9 @@ registerMock(/^\/monitoring\/plants\/(\d+)\/history$/, ({ match, query }) => {
   const to = new Date(query.get('to') ?? '2026-09-15');
   const points: { time: string; dcPower: number; acPower: number; dailyEnergy: number }[] = [];
   for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
-    const dayIdx = Math.floor(d.getTime() / 86_400_000);
     const dateStr = d.toISOString().slice(0, 10);
-    // 일별 기상 계수 — 계절(월) × 그 해 날씨(장마 길이 등) × 그날 날씨(맑음·흐림·비). 해마다 달라야 발전량 비교가 의미 있다
-    const dayFactor = weatherFactor(dateStr, dayIdx, id);
     let energy = 0;
-    for (let h = 0; h < 24; h++) {
-      const sun = Math.max(0, Math.sin(((h - 6) / 12) * Math.PI));
-      // 시간대 구름 감쇠(0.7~1.0) + 오후 약간 저하
-      const cloud = 0.85 + Math.sin((dayIdx * 7 + h) / 1.3) * 0.15;
-      const ac = Math.round(plant.capacity * 0.85 * sun * dayFactor * cloud);
+    plantHourlyKw(plant.capacity, id, dateStr).forEach((ac, h) => {
       energy += ac;
       points.push({
         time: `${dateStr}T${String(h).padStart(2, '0')}:00:00`,
@@ -173,7 +142,7 @@ registerMock(/^\/monitoring\/plants\/(\d+)\/history$/, ({ match, query }) => {
         acPower: ac,
         dailyEnergy: energy,
       });
-    }
+    });
   }
   return points;
 });
@@ -196,7 +165,7 @@ registerMock(/^\/external\/dx\/forecast$/, ({ query }) => {
     const k = kstOf(t);
     const dateStr = k.slice(0, 10);
     const h = Number(k.slice(11, 13));
-    const dayIdx = Math.floor(Date.parse(dateStr) / 86_400_000);
+    const dayIdx = dayIndexOf(dateStr);
     const sun = Math.max(0, Math.sin(((h - 6) / 12) * Math.PI));
     const p50 = Math.round(plant.capacity * 0.85 * sun * weatherFactor(dateStr, dayIdx, id) * 0.85 * 10) / 10;
     return { start: k, p50, p10: Math.round(p50 * 0.72 * 10) / 10, p90: Math.round(Math.min(plant.capacity, p50 * 1.14) * 10) / 10, issuedAt: kstOf(issued), modelVersion: 'pv-forecast v2' };
@@ -493,23 +462,10 @@ registerMock(/^\/notifications$/, () => pageOf(myNotifications(), 200));
 // 에너지 설정 — 관리 › 시스템 › 에너지 설정에서 관리. 대시보드·RE100·PPA 보고서·무료진단이 같은 값을 읽는다.
 // 새로고침해도 남게 브라우저에 저장 (POC)
 const ENERGY_KEY = 'ulsan-energy-settings-v2'; // v2 — 예전 배출계수 0.4594 가 저장된 브라우저도 0.4173 기본값으로 다시 시작
-let ENERGY: Record<string, string> = {
-  SMP_PRICE_CAP: '180', // ₩/kWh — SMP 상한제 값(설정)
-  CO2_EMISSION_FACTOR: String(ELEC_FACTOR), // tCO₂/MWh — 국가 전력배출계수
-  CO2_FACTOR_YEAR: '2023', // 배출계수 기준 연도
-  CO2_FACTOR_PUBLISHED: '2025-12-17', // 기후에너지환경부 공표일
-  CLIMATE_CHG: '9.0', // ₩/kWh — 기후환경요금
-  PPA_WEEKEND_OFF: '1', // 무료진단 PPA — 주말 인버터 OFF
-  PPA_HOLIDAY_OFF: '1', // 무료진단 PPA — 공휴일 인버터 OFF
-  PPA_OFF_START: '17:00', // PPA 인버터 매일 OFF 시각
-  PPA_ON_TIME: '10:00', // PPA 인버터 매일 ON 시각
-  FUEL_ADJ: '5.0', // ₩/kWh — 연료비조정요금 (2026 3분기)
-  KEPCO_UNIT_PRICE: '152.3', // ₩/kWh — 한전 산업용 단가. 자가소비 절감액 = 발전량 × 이 값
-  PPA_UNIT_PRICE: '138.0', // ₩/kWh — 온사이트 PPA 계약 단가. PPA 요금 = 발전량 × 이 값
-};
+let ENERGY: Record<string, string> = { ...ENERGY_SETTINGS_SEED };
 if (typeof window !== 'undefined') {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(ENERGY_KEY) ?? 'null');
+    const saved = JSON.parse(window.sessionStorage.getItem(ENERGY_KEY) ?? 'null');
     if (saved && typeof saved === 'object') ENERGY = { ...ENERGY, ...saved };
     if (ENERGY.PPA_ON_TIME === '06:00') ENERGY.PPA_ON_TIME = '10:00'; // 2026-10-13 ON 시각 06 → 10
     if (ENERGY.PPA_OFF_START === '18:00') ENERGY.PPA_OFF_START = '17:00'; // 2026-10-14 OFF 시각 18 → 17
@@ -522,7 +478,7 @@ registerMock(/^\/settings\/public\/energy$/, ({ body }) => {
   const patch = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
   ENERGY = { ...ENERGY, ...Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, String(v)])) };
   try {
-    window.localStorage.setItem(ENERGY_KEY, JSON.stringify(ENERGY));
+    window.sessionStorage.setItem(ENERGY_KEY, JSON.stringify(ENERGY));
   } catch {
     /* 저장 실패는 무시 — 메모리에는 남는다 */
   }
@@ -534,7 +490,7 @@ const TARIFF_KEY = 'ulsan-industrial-tariff-v2'; // v2 — 2019~2025 공개 실�
 let TARIFF_YEARS: TariffYear[] = TARIFF_YEAR_SEED.map((r) => ({ ...r }));
 if (typeof window !== 'undefined') {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(TARIFF_KEY) ?? 'null');
+    const saved = JSON.parse(window.sessionStorage.getItem(TARIFF_KEY) ?? 'null');
     if (Array.isArray(saved)) TARIFF_YEARS = saved;
   } catch {
     /* 저장본이 깨졌으면 시드로 시작 */
@@ -544,7 +500,7 @@ registerMock(/^\/settings\/public\/industrial-tariff$/, () => TARIFF_YEARS, 'GET
 registerMock(/^\/settings\/public\/industrial-tariff$/, ({ body }) => {
   TARIFF_YEARS = (Array.isArray(body) ? (body as TariffYear[]) : []).map((r) => ({ year: Number(r.year), price: Number(r.price) })).sort((a, b) => a.year - b.year);
   try {
-    window.localStorage.setItem(TARIFF_KEY, JSON.stringify(TARIFF_YEARS));
+    window.sessionStorage.setItem(TARIFF_KEY, JSON.stringify(TARIFF_YEARS));
   } catch {
     /* 저장 실패는 무시 — 메모리에는 남는다 */
   }
@@ -556,7 +512,7 @@ const KEPCO_KEY = 'ulsan-kepco-tariff-v6'; // v6 — 2026 개편 참고값 추�
 let KEPCO_TABLE: TariffYearTable[] = cleanBook(null);
 if (typeof window !== 'undefined') {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(KEPCO_KEY) ?? 'null');
+    const saved = JSON.parse(window.sessionStorage.getItem(KEPCO_KEY) ?? 'null');
     if (saved) KEPCO_TABLE = cleanBook(saved);
   } catch {
     /* 저장본이 깨졌으면 원본 값으로 시작 */
@@ -568,7 +524,7 @@ const HOLIDAY_KEY = 'ulsan-holidays-v1';
 let HOLIDAYS: Record<number, Holiday[]> = {};
 if (typeof window !== 'undefined') {
   try {
-    HOLIDAYS = JSON.parse(window.localStorage.getItem(HOLIDAY_KEY) ?? '{}') ?? {};
+    HOLIDAYS = JSON.parse(window.sessionStorage.getItem(HOLIDAY_KEY) ?? '{}') ?? {};
   } catch {
     /* 깨졌으면 API 값으로 */
   }
@@ -586,7 +542,7 @@ registerMock(/^\/settings\/public\/holidays$/, ({ query, body }) => {
     .sort((a, b) => a.date.localeCompare(b.date));
   HOLIDAYS = { ...HOLIDAYS, [y]: list };
   try {
-    window.localStorage.setItem(HOLIDAY_KEY, JSON.stringify(HOLIDAYS));
+    window.sessionStorage.setItem(HOLIDAY_KEY, JSON.stringify(HOLIDAYS));
   } catch {
     /* 저장 실패는 무시 — 메모리에는 남는다 */
   }
@@ -595,32 +551,12 @@ registerMock(/^\/settings\/public\/holidays$/, ({ query, body }) => {
 registerMock(/^\/settings\/public\/kepco-tariff$/, ({ body }) => {
   KEPCO_TABLE = cleanBook(body);
   try {
-    window.localStorage.setItem(KEPCO_KEY, JSON.stringify(KEPCO_TABLE));
+    window.sessionStorage.setItem(KEPCO_KEY, JSON.stringify(KEPCO_TABLE));
   } catch {
     /* 저장 실패는 무시 — 메모리에는 남는다 */
   }
   return KEPCO_TABLE;
 }, 'PUT');
-
-/* ── SMP 시장 정보 (대시보드 최근 30일 일평균) ───────────────── */
-registerMock(/^\/trading\/market-prices$/, ({ query }) => {
-  const from = new Date(query.get('from') ?? '2026-08-16');
-  const to = new Date(query.get('to') ?? '2026-09-15');
-  const rows: MarketPrice[] = [];
-  let id = 1;
-  for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
-    const day = d.getTime() / 86_400_000;
-    // 결정적 의사난수 — 육지 118~152, 제주 128~172 ₩/kWh 대역에서 완만하게 변동
-    const wave = Math.sin(day / 3.1) * 9 + Math.sin(day / 7.7) * 6;
-    const noise = ((Math.sin(day * 12.9898) * 43758.5453) % 1) * 6;
-    const land = Math.round((135 + wave + noise) * 10) / 10;
-    const jeju = Math.round((150 + wave * 1.3 + noise) * 10) / 10;
-    const priceDate = d.toISOString().slice(0, 10);
-    rows.push({ id: id++, priceDate, priceType: 'SMP', region: 'LAND', price: land, unit: 'KRW/kWh' });
-    rows.push({ id: id++, priceDate, priceType: 'SMP', region: 'JEJU', price: jeju, unit: 'KRW/kWh' });
-  }
-  return rows;
-});
 
 /* ── RE100 월별 이행률 (관제 HUD·RE100 화면) ─────────────────────── */
 registerMock(/^\/re100\/monthly-progress$/, ({ query }) => {
