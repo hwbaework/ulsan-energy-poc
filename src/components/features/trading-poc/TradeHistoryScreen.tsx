@@ -41,6 +41,7 @@ import {
   TEXT_MAX,
 } from './Bits';
 import { TermsInfo, type TermsEdit } from './TermsInfo';
+import { EMAIL_RE, REQUEST_LIMIT, capInput, lenOk, phoneInput } from './TradeRequestsScreen';
 import { useLocationSearch } from '@/lib/use-location-search';
 
 const IN_TALK: TradeRequest['status'][] = ['SUBMITTED', 'REVIEW'];
@@ -326,6 +327,83 @@ function TradeWorkspace({ r, list }: { r: TradeRequest; list: string }) {
   // 상대가 확정해 보낸 조건 — 내가 동의 / 조건 변경 / 반려
   const toAgree = agreeOpen && !!mySide && confirmedSide(r) !== mySide;
 
+  // 신청 수정 — 신청한 쪽이 신청 때 넣은 값을 고친다. 관리자가 미팅을 확정하기 전까지 몇 번이든(오타를 고치려고 반려하고 다시 신청하지 않게, 2026-11-30 사용자)
+  // 버튼 이름은 변경·해지에서 보낸 쪽이 자기 값을 고칠 때와 같은 '조건 변경'. 아직 상대가 받은 값이 아니라 확인창 · 바뀐 칸 표시(노란색)는 없다
+  const canFix = !role.isAdmin && isMine && received;
+  const fixOf = (x: TradeRequest) => ({
+    capacity: x.capacityKw > 0 ? String(x.capacityKw) : '',
+    surveyDate: x.surveyDate ?? '',
+    name: x.contact?.name ?? '',
+    phone: x.contact?.phone ?? '',
+    email: x.contact?.email ?? '',
+    note: x.note ?? '',
+  });
+  const [fixing, setFixing] = useState(false);
+  const [fix, setFix] = useState(() => fixOf(r));
+  const updateRequestInput = useTradingPocStore((s) => s.updateRequestInput);
+  const fixCap = Number(fix.capacity) || 0;
+  // 거래 신청과 같은 규칙 · 같은 문구
+  const fixErr = {
+    capacity: fix.capacity && fixCap < REQUEST_LIMIT.capacity[0] ? `${REQUEST_LIMIT.capacity[0]} kW 이상` : undefined,
+    name: fix.name.trim() && !lenOk(fix.name, REQUEST_LIMIT.name) ? `${REQUEST_LIMIT.name[0]}~${REQUEST_LIMIT.name[1]}자` : undefined,
+    phone: fix.phone.trim() && !lenOk(fix.phone, REQUEST_LIMIT.phone) ? `${REQUEST_LIMIT.phone[0]}~${REQUEST_LIMIT.phone[1]}자` : undefined,
+    email: fix.email.trim() && !EMAIL_RE.test(fix.email.trim()) ? '이메일 형식' : undefined,
+    surveyDate: fix.surveyDate && fix.surveyDate < localToday() && fix.surveyDate !== (r.surveyDate ?? '') ? '금일 이후' : undefined,
+  };
+  const fixValid =
+    fixCap >= REQUEST_LIMIT.capacity[0] &&
+    fixCap <= REQUEST_LIMIT.capacity[1] &&
+    lenOk(fix.name, REQUEST_LIMIT.name) &&
+    lenOk(fix.phone, REQUEST_LIMIT.phone) &&
+    !fixErr.email &&
+    !!fix.surveyDate &&
+    !fixErr.surveyDate;
+  const fixSaved = fixOf(r);
+  const fixDirty = (Object.keys(fixSaved) as (keyof typeof fixSaved)[]).some((k) => fix[k].trim() !== fixSaved[k].trim());
+  const fixEdit: TermsEdit | undefined =
+    canFix && fixing
+      ? {
+          capacity: (
+            <Input
+              label="희망 설치 용량 (kW)"
+              inputMode="decimal"
+              required
+              error={fixErr.capacity}
+              value={fix.capacity}
+              onChange={(e) => setFix((d) => ({ ...d, capacity: capInput(e.target.value) }))}
+            />
+          ),
+          meetDate: (
+            <Input
+              label="미팅 희망일"
+              type="date"
+              required
+              min={localToday()}
+              error={fixErr.surveyDate}
+              value={fix.surveyDate}
+              onChange={(e) => setFix((d) => ({ ...d, surveyDate: e.target.value }))}
+            />
+          ),
+          contact: (
+            <>
+              <Input label="이름" required maxLength={REQUEST_LIMIT.name[1]} error={fixErr.name} value={fix.name} onChange={(e) => setFix((d) => ({ ...d, name: e.target.value }))} />
+              <Input label="연락처" type="tel" required error={fixErr.phone} value={fix.phone} onChange={(e) => setFix((d) => ({ ...d, phone: phoneInput(e.target.value) }))} />
+              <Input label="이메일" type="email" maxLength={REQUEST_LIMIT.email} error={fixErr.email} value={fix.email} onChange={(e) => setFix((d) => ({ ...d, email: e.target.value }))} />
+            </>
+          ),
+        }
+      : undefined;
+  const saveFix = () => {
+    updateRequestInput(r.id, {
+      capacityKw: fixCap,
+      surveyDate: fix.surveyDate || undefined,
+      contact: { name: fix.name.trim(), phone: fix.phone.trim(), email: fix.email.trim() || undefined },
+      note: fix.note.trim() || undefined,
+    });
+    addToast('success', `${r.no} 조건 변경`);
+    setFixing(false);
+  };
+
   const [rejectOpen, setRejectOpen] = useState(false);
   // 조건 변경 확인창 — 관리자 · 기업 같은 창
   const [adminUnconfirm, setAdminUnconfirm] = useState(false);
@@ -468,6 +546,29 @@ function TradeWorkspace({ r, list }: { r: TradeRequest; list: string }) {
           반려
         </Button>
       )}
+      {/* 조건 변경(신청 수정) — 신청한 쪽, 미팅 확정 전까지. 누르면 신청 때 넣은 칸이 입력으로 바뀌고 취소 · 저장 */}
+      {canFix && !fixing && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            setFix(fixOf(r));
+            setFixing(true);
+          }}
+        >
+          조건 변경
+        </Button>
+      )}
+      {canFix && fixing && (
+        <>
+          <Button size="sm" variant="secondary" onClick={() => setFixing(false)}>
+            취소
+          </Button>
+          <Button size="sm" disabled={!fixDirty || !fixValid} onClick={saveFix}>
+            저장
+          </Button>
+        </>
+      )}
       {!role.isAdmin && isMine && (active || r.status === 'APPROVED') && (
         <Button
           size="sm"
@@ -510,7 +611,7 @@ function TradeWorkspace({ r, list }: { r: TradeRequest; list: string }) {
             ) : (
               stageLabel && <Info label="진행" value={stageLabel} className="col-span-3" />
             )}
-            <TermsInfo x={editing ? { ...r, ...termsOfDraft(draft, r) } : r} edit={edit} showChanges={agreeOpen && !editing} />
+            <TermsInfo x={editing ? { ...r, ...termsOfDraft(draft, r) } : r} edit={edit ?? fixEdit} showChanges={agreeOpen && !editing} />
             {/* 반려 — 누가(보낸 쪽인지 받은 쪽인지) · 언제 · 사유 */}
             {r.status === 'REJECTED' && (() => {
               const e = [...r.events].reverse().find((x) => x.label === '반려');
@@ -525,7 +626,13 @@ function TradeWorkspace({ r, list }: { r: TradeRequest; list: string }) {
                 className="col-span-3"
               />
             )}
-            {r.note && <Info label="비고" value={r.note} className="col-span-3" />}
+            {fixEdit ? (
+              <div className="col-span-3">
+                <Textarea label="비고" maxLength={REQUEST_LIMIT.note} value={fix.note} onChange={(e) => setFix((d) => ({ ...d, note: e.target.value }))} rows={3} className="resize-none" />
+              </div>
+            ) : (
+              r.note && <Info label="비고" value={r.note} className="col-span-3" />
+            )}
           </div>
         </SectionCard>
 

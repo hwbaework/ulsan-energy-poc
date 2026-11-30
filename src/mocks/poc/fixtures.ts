@@ -22,6 +22,7 @@ import { TARIFF_YEAR_SEED, cleanBook, type TariffYear, type TariffYearTable } fr
 import { activeWeatherWarnings } from '@/lib/weather-warning';
 import { buildRe100Notifications } from './re100Notifications';
 import { useTradingPocStore } from '@/stores/useTradingPocStore';
+import { hasEverContracted, isPreContractPath } from '@/lib/pre-contract';
 import { FIELD_LABEL, useCompanyChangeStore } from '@/stores/useCompanyChangeStore';
 import { COMPANIES, USERS, canReadMenuPath } from './adminFixtures'; // 관리(ADMIN) 축 목업 + 역할별 메뉴 권한
 import { FC_CAPACITY_KW, ORC_CAPACITY_KW, fuelCellAt, fuelCellTodayKwh, orcAt, orcTodayKwh } from '@/lib/heat-plants';
@@ -246,12 +247,27 @@ export const CONSUMER_STATIONS: PowerStation[] = [stationOf(HANGIL, 101, 2, '한
 /** 미포테크(회사 9) 발전소 — PPA 계약만 있는 기업 */
 const MIPO = PLANTS.find((p) => p.plantId === 17516) ?? PLANTS[0]!;
 export const MIPO_STATIONS: PowerStation[] = [stationOf(MIPO, 2, 9, '미포테크')];
+/**
+ * 그 기업의 발전소 — 기업 기준표의 발전소 + 승인된 계약으로 생긴 발전소(화면에서 새로 승인된 계약도).
+ * 전에는 한일튜브 · 한길 · 미포테크만 적혀 있어 다른 기업 계정과 새로 계약한 기업은 대시보드가 비었다(2026-11-30)
+ */
 registerMock(/^\/power-stations\/by-company\/(\d+)$/, ({ match }) => {
   const companyId = Number(match[1]);
-  if (companyId === 4) return POWER_STATIONS;
-  if (companyId === 2) return CONSUMER_STATIONS;
-  if (companyId === 9) return MIPO_STATIONS;
-  return [];
+  const fixed = companyId === 4 ? POWER_STATIONS : companyId === 2 ? CONSUMER_STATIONS : companyId === 9 ? MIPO_STATIONS : [];
+  const ids = new Set<number>();
+  const demo = DEMO_COMPANIES.find((x) => x.id === companyId);
+  if (demo) ids.add(demo.plantId);
+  let name = demo?.name ?? '';
+  for (const ct of useTradingPocStore.getState().contracts) {
+    if (ct.consumerCompanyId !== companyId || ct.status !== 'ACTIVE' || !ct.plantId) continue;
+    ids.add(ct.plantId);
+    name ||= ct.consumerCompanyName;
+  }
+  const have = new Set(fixed.map((st) => Number(st.externalPlantId)));
+  const more = allPlants()
+    .filter((pl) => ids.has(pl.plantId) && !have.has(pl.plantId))
+    .map((pl, i) => stationOf(pl, companyId * 1000 + i, companyId, name));
+  return [...fixed, ...more];
 });
 registerMock(/^\/power-stations$/, () => pageOf(POWER_STATIONS));
 registerMock(/^\/power-stations\/(\d+)$/, ({ match }) => POWER_STATIONS.find((s) => s.id === Number(match[1])) ?? POWER_STATIONS[0]);
@@ -448,14 +464,22 @@ const READ_GENERATED = new Set<number>();
 /** 발전사업자 계정이 받는 정산 쪽 알림(한일튜브) */
 const GENERATOR_BILLING: Record<string, { message: string; link: string }> = {
 };
-const HANIL_ID = 4;
 /** 지금 계정이 받는 알림 — 그 계정에 갈 화면이 있는 것만 */
 const myNotifications = () => {
   const persona = getPersona(useAuthStore.getState().user);
   const account: NotifAccount = persona === 'admin' || persona === 'spc' ? 'admin' : persona === 'generator' ? 'generator' : 'consumer';
   const roles = useAuthStore.getState().user?.roles ?? [];
   // 관리자 쪽은 메뉴 권한 기준 — 관리자 소속이어도 그 화면의 메뉴 권한이 없는 회원은 받지 않는다(2026-11-16 사용자)
+  // 기업 계정은 자기 기업 건만 — 로그인한 계정의 기업으로 본다(전에는 한길 · 한일튜브로 고정이라 다른 기업 계정에 한길 알림이 뜨고 자기 알림은 오지 않았다, 2026-11-30)
+  const myCompanyId = useAuthStore.getState().user?.companyId;
+  const me = account === 'admin' ? '관리자' : (COMPANIES.find((x) => x.id === myCompanyId)?.name ?? '');
+  // 계약 전 기업 — 계약 전에 열리는 화면의 알림만(lib/pre-contract). 발전소가 없으니 통합관제 · 재난 경보 · 데이터 마켓 알림은 받지 않는다
+  const preContract = account !== 'admin' && !hasEverContracted(useTradingPocStore.getState().contracts, myCompanyId);
   const allowed = (type: string) => {
+    if (preContract) {
+      const p = notifPathOf(type, account);
+      return !WEATHER_KEYS.has(type) && typeof p === 'string' && isPreContractPath(p.split('?')[0]!);
+    }
     if (WEATHER_KEYS.has(type)) return true; // 재난 경보는 이동할 화면이 없어도 발전소를 보는 회원 전체가 받는다
     const path = notifPathOf(type, account);
     if (path === null) return false;
@@ -467,15 +491,15 @@ const myNotifications = () => {
     .filter((n) => account !== 'generator' || !RE100_KEYS.has(n.type) || !!GENERATOR_BILLING[n.type])
     .map((n) => (account === 'generator' && GENERATOR_BILLING[n.type] ? { ...n, ...GENERATOR_BILLING[n.type] } : n));
   // 2. 거래 · 변경 · 해지 — 데모 건마다 하나씩(목록의 줄과 1:1). 받는 쪽에만 — 내가 보낸 일은 내 알림에 오지 않는다(2026-11-19 사용자, 메일도 같음)
-  const me = account === 'admin' ? '관리자' : account === 'generator' ? '한일튜브' : '한길';
   const generated = buildRe100Notifications()
-    .filter((g) => allowed(g.type) && (account !== 'generator' || g.companyId === HANIL_ID))
+    .filter((g) => allowed(g.type) && (account === 'admin' || g.companyId === myCompanyId))
     .filter((g) => {
       // 관리자만 받는 알림(청구서 발행 예정)은 보낸 쪽이 없다 — 관리자 계정에만
       if (NOTIFICATION_CATALOG.find((e) => e.key === g.type)?.adminOnly) return account === 'admin';
       const head = g.message.split(' : ')[0] ?? '';
-      // 승인은 양쪽 모두('한일튜브 · 관리자'), 나머지는 화살표 뒤(받는 쪽)만
-      return head.includes(' → ') ? head.split(' → ')[1] === me : head.split(' · ').includes(me);
+      // 승인은 양쪽 모두('기업 · 관리자'), 나머지는 화살표 뒤(받는 쪽)만
+      // 받는 쪽이 관리자인 알림은 관리자에게, 기업인 알림은 그 기업에게(기업은 위에서 자기 건만 남겼다)
+      return head.includes(' → ') ? (head.split(' → ')[1] === '관리자') === (account === 'admin') : true;
     })
     .map((g) => ({
       id: g.id,
@@ -503,7 +527,7 @@ const myNotifications = () => {
       : [];
   // 3. 기상특보 — 기상청 실시간. 울산동부 · 울산서부에 지금 발효 중인 태풍 · 호우 경보만(없으면 0건)
   // 재난 경보는 이동할 화면이 없어(notifPathOf null) allowed 로 거르지 않는다 — 발전소를 보는 회원 전체가 받는다
-  const weather = activeWeatherWarnings()
+  const weather = (preContract ? [] : activeWeatherWarnings())
     .map((w) => {
       const id = 900_000 + [...(w.type + w.since)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 90_000, 0);
       const title = NOTIFICATION_CATALOG.find((e) => e.key === w.type)?.name ?? w.type;
@@ -518,6 +542,9 @@ const myNotifications = () => {
     .filter((n) => !inAppOff(n.type))
     // 항목표 샘플도 같은 규칙 — '보낸 → 받는' 이면 받는 쪽에만, '기업 · 관리자'(청구서 발행처럼 양측)면 그 둘에만(2026-11-19, 11-20)
     .filter((n) => {
+      // '기업 — 내용'(통합관제 샘플: RTU 꺼짐 등) — 기업 계정은 자기 기업 것만. 계약 없는 기업에 남의 발전소 알림이 뜨지 않게(2026-11-30)
+      const owner = n.message.includes(' — ') ? n.message.split(' — ')[0] : undefined;
+      if (account !== 'admin' && owner && !owner.startsWith(me || ' ') && COMPANIES.some((x) => owner.startsWith(x.name))) return false;
       if (!n.message.includes(' : ')) return true; // 보낸 쪽 없는 알림(발행 예정 등)은 위에서 계정으로 걸렀다
       const head = n.message.split(' : ')[0] ?? '';
       if (head.includes(' → ')) return head.split(' → ')[1] === me;

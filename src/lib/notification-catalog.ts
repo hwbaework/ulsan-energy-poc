@@ -129,11 +129,11 @@ export const NOTIFICATION_DOMAINS: NotifDomain[] = ['통합관제', 'RE100', 'E-
 /** 알림을 받는 계정 종류 — 메뉴가 계정마다 달라 이동 주소도 다르다 */
 export type NotifAccount = 'admin' | 'generator' | 'consumer';
 
-/** 전력거래 메뉴 — 관리자 /platform, 발전사업자 /generator, 전기사용자는 전력거래 메뉴가 없다(컨설팅만) */
+/** 전력거래 메뉴 — 관리자 /platform, 기업 계정은 /generator(자가소비만 있는 기업도 같은 메뉴다 — 전에는 전기사용자 계정에 메뉴가 없다고 보고 거래 알림을 하나도 보내지 않았다, 2026-11-30) */
 const tradeMenu = (a: NotifAccount) =>
   a === 'admin'
     ? { request: '/platform/trading', history: '/platform/trading/history', approvals: '/platform/trading/approvals', contracts: '/platform/ppa/contracts', changes: '/platform/trading/changes', invoices: '/platform/ppa/billing/invoices', tax: '/platform/ppa/billing/tax-invoice' }
-    : a === 'generator'
+    : a === 'generator' || a === 'consumer'
       ? { request: '/generator/trading', history: '/generator/trading/history', approvals: '/generator/trading/approvals', contracts: '/generator/ppa/contracts', changes: '/generator/trading/changes', invoices: '/generator/ppa/direct/revenue/invoices', tax: '/generator/ppa/direct/revenue/tax-invoice' }
       : null;
 
@@ -165,7 +165,8 @@ export function notifPathOf(key: string, account: NotifAccount): string | null {
   if (key.endsWith('_RECEIVED')) return t.history; // 들어온 신청은 거래 이력의 신청 표에 보인다(거래 신청은 신청을 넣는 화면)
   if (key.endsWith('_CONTRACT_CHANGE_TERMS')) return t.changes; // 변경의 조건 변경은 변경·해지의 그 건
   if (key.endsWith('_TERMS')) return t.history;
-  if (key === 'TRADING_SELF_SIGN' || key === 'TRADING_PPA_SIGN') return t.approvals;
+  // 서명 요청 — 전자서명 단계까지는 거래 이력의 그 건에서 한다(거래 승인은 승인된 거래만). 계약 전 기업도 거래 이력은 열려 있다
+  if (key === 'TRADING_SELF_SIGN' || key === 'TRADING_PPA_SIGN') return t.history;
   // 승인 — 거래는 승인된 거래가 모인 거래 승인, 변경 · 해지는 변경·해지의 그 건(2026-11-18 사용자: 내 계약이 아니라 거래 승인으로)
   if (key === 'TRADING_SELF_APPROVED' || key === 'TRADING_PPA_APPROVED') return t.approvals;
   if (key.endsWith('_APPROVED')) return t.changes;

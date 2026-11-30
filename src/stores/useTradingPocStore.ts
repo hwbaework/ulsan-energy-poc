@@ -2006,6 +2006,8 @@ interface TradingPocState {
   issueInvoice: (key: string) => void;
   payInvoice: (key: string) => void;
   submitRequest: (input: NewRequestInput) => TradeRequest;
+  /** 신청 수정(신청한 쪽) — 관리자가 미팅을 확정하기 전까지 몇 번이든. 신청 때 넣은 값(희망 설치 용량 · 미팅 희망일 · 담당자 · 비고)만 */
+  updateRequestInput: (id: number, patch: Pick<NewRequestInput, 'capacityKw' | 'surveyDate' | 'contact' | 'note'>) => void;
   approveRequest: (id: number, note?: string) => void;
   /** 계약 현황 — 메시지 · 미팅 완료 */
   addMessage: (id: number, by: Party, byName: string, text: string) => void;
@@ -2098,6 +2100,11 @@ export const useTradingPocStore = create<TradingPocState>()(
         set((s) => ({ requests: [r, ...s.requests] }));
         return r;
       },
+
+      updateRequestInput: (id, patch) =>
+        set((s) => ({
+          requests: s.requests.map((r) => (r.id === id && r.status === 'SUBMITTED' ? { ...r, ...patch, updatedAt: nowIso() } : r)),
+        })),
 
       addMessage: (id, by, byName, text) =>
         set((s) => ({

@@ -57,12 +57,6 @@ export const JOINED_ONLY_COMPANY = {
  */
 export const PENDING_SIGNUP_COMPANY = { id: 10, name: '부곡정밀', address: '울산 남구 부곡로 45', email: 'han@bugokpm.co.kr', manager: '한승우' } as const;
 
-/**
- * 정지된 기업 — 관리자가 정지한 기업. 기업 관리 목록에 '정지'로 남고, 소속 회원은 로그인할 수 없다.
- * 기업 상태의 모든 경우(활성 · 가입 검토 대기 · 정지)를 갖추려고 둔다(2026-11-30)
- */
-export const SUSPENDED_COMPANY = { id: 11, name: '매암산업', address: '울산 남구 매암로 30', email: 'noh@maeam.co.kr', manager: '노태현' } as const;
-
 /** 실제 대상 기업 5곳(데모 기업 빼고) */
 export const REAL_COMPANIES = DEMO_COMPANIES.filter((c) => !c.demo);
 

@@ -16,8 +16,8 @@ import { useTradingRole } from './useTradingRole';
 import { fmtKw, kindLabel } from './meta';
 import { TEXT_MAX, localToday } from './Bits';
 
-/** 입력 제한 — 기업명 · 기업 주소는 무료진단과 같은 최대값 */
-const LIMIT = {
+/** 입력 제한 — 기업명 · 기업 주소는 무료진단과 같은 최대값. 거래 이력의 신청 수정도 같은 규칙을 쓴다 */
+export const REQUEST_LIMIT = {
   company: [2, 50],
   address: [5, 100],
   capacity: [1, 10_000], // kW — 산단 지붕 태양광 기준
@@ -26,17 +26,18 @@ const LIMIT = {
   email: 100,
   note: TEXT_MAX,
 } as const;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const lenOk = (v: string, [lo, hi]: readonly [number, number]) => v.trim().length >= lo && v.trim().length <= hi;
+const LIMIT = REQUEST_LIMIT;
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const lenOk = (v: string, [lo, hi]: readonly [number, number]) => v.trim().length >= lo && v.trim().length <= hi;
 /** 용량 — 숫자와 점 하나, 소수 둘째 자리까지. 최대값을 넘으면 최대값으로 */
-const capInput = (raw: string) => {
+export const capInput = (raw: string) => {
   let v = raw.replace(/[^0-9.]/g, '');
   const dot = v.indexOf('.');
   if (dot >= 0) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, '').slice(0, 2);
   return Number(v) > LIMIT.capacity[1] ? String(LIMIT.capacity[1]) : v;
 };
 /** 연락처 — 숫자와 하이픈만 */
-const phoneInput = (raw: string) => raw.replace(/[^0-9-]/g, '').slice(0, LIMIT.phone[1]);
+export const phoneInput = (raw: string) => raw.replace(/[^0-9-]/g, '').slice(0, LIMIT.phone[1]);
 
 /** 계약 유형 카드 — 전기사용자가 얻는 것(장점)과 참고할 것 */
 const KIND_CARDS: { value: PlantContractKind; title: string; headline: string; points: string[]; note: string }[] = [
@@ -178,6 +179,8 @@ export function TradeRequestsScreen() {
     lenOk(f.contactName, LIMIT.name) &&
     lenOk(f.contactPhone, LIMIT.phone) &&
     !err.email &&
+    // 미팅 희망일도 필수(2026-11-30 사용자)
+    !!f.surveyDate &&
     !err.surveyDate;
 
   const handleSubmit = () => {
@@ -303,7 +306,7 @@ export function TradeRequestsScreen() {
               </div>
             </Section>
 
-            {/* 신청 — 희망 설치 용량 · 미팅 희망일. 조건(기간 · 단가)은 미팅 뒤 관리자가 넣는다 */}
+            {/* 신청 — 희망 설치 용량 · 미팅 희망일(둘 다 필수). 조건(기간 · 단가)은 미팅 뒤 관리자가 넣는다 */}
             <Section title="신청">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <Input
@@ -314,7 +317,7 @@ export function TradeRequestsScreen() {
                   onChange={(e) => set({ capacity: capInput(e.target.value) })}
                   required
                 />
-                <Input label="미팅 희망일" type="date" min={localToday()} error={err.surveyDate} value={f.surveyDate} onChange={(e) => set({ surveyDate: e.target.value })} />
+                <Input label="미팅 희망일" type="date" min={localToday()} error={err.surveyDate} value={f.surveyDate} onChange={(e) => set({ surveyDate: e.target.value })} required />
               </div>
             </Section>
 

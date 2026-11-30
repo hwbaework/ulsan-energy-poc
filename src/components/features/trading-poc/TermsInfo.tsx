@@ -9,7 +9,7 @@ const won = (n: number) => `₩${fmtNum(Math.round(n))}`;
 import { Info } from './Bits';
 
 /** 미팅 단계에서 그 자리에서 넣는 칸 — 주면 그 칸은 입력으로 바뀐다 */
-export type TermsEdit = Partial<Record<'capacity' | 'term' | 'price' | 'installUnit' | 'extraCost' | 'omAnnual' | 'tariffPlan' | 'meetDate', ReactNode>>;
+export type TermsEdit = Partial<Record<'capacity' | 'term' | 'price' | 'installUnit' | 'extraCost' | 'omAnnual' | 'tariffPlan' | 'meetDate' | 'contact', ReactNode>>;
 
 /**
  * 신청 내용 — 거래 신청에서 넣은 것(유형 · 기업 · 주소 · 희망 용량 · 미팅 희망일 · 담당자)과
@@ -65,20 +65,21 @@ export function TermsInfo({ x, edit, showChanges }: { x: TradeRequest | Contract
       {cell(edit?.extraCost, '추가 설치비용', x.extraCost != null ? won(x.extraCost) : undefined, 'extraCost')}
       {cell(edit?.omAnnual, '연간 O&M', x.omAnnual ? `${won(x.omAnnual)}/년` : undefined, 'omAnnual')}
       {cell(edit?.tariffPlan, '요금제', x.tariffPlan, 'tariffPlan')}
-      {(edit || hasTerms || pending) && <Info label="O&M 포함" value={<Checkbox label="포함 (설치비에 포함 · 필수)" checked={!!x.omIncluded} onChange={() => {}} />} />}
+      {/* 조건 칸을 넣는 중일 때만 — 신청 때 넣은 값만 고치는 중(신청 접수)에는 조건 칸이 없다 */}
+      {(edit?.installUnit || hasTerms || pending) && <Info label="O&M 포함" value={<Checkbox label="포함 (설치비에 포함 · 필수)" checked={!!x.omIncluded} onChange={() => {}} />} />}
       {/* 설치비 — 민감한 금액이라 색으로만 살짝 포인트. O&M 은 설치비에 포함이라 따로 금액 없음. 월 사용료는 실제 쓴 만큼 내는 거라 미리 적지 않는다 */}
       {(total > 0 || pending) && (
         <Info label="설치비 (O&M 포함)" value={total ? <span className="font-semibold text-emerald-300 tabular-nums">{won(total)}</span> : LATER} className="col-span-3" />
       )}
       {/* 맨 아래 — 미팅일 · 담당자 */}
       {edit?.meetDate ?? (x.surveyDate ? <Info label={'status' in x && x.status === 'SUBMITTED' ? '미팅 희망일' : '미팅일'} value={x.surveyDate} className="col-span-3" /> : null)}
-      {x.contact && (
+      {edit?.contact ?? (x.contact && (
         <>
           <Info label="담당자" value={x.contact.name} />
           <Info label="연락처" value={x.contact.phone} />
           <Info label="이메일" value={x.contact.email} />
         </>
-      )}
+      ))}
     </>
   );
 }

@@ -1,5 +1,5 @@
 import type { MockCompany, MockUser } from '@/mocks/poc/adminFixtures';
-import { JOINED_ONLY_COMPANY, PENDING_SIGNUP_COMPANY, SUSPENDED_COMPANY, demoCompany } from './companies';
+import { JOINED_ONLY_COMPANY, PENDING_SIGNUP_COMPANY, demoCompany } from './companies';
 
 /**
  * 기업 · 회원 시드 — 관리 › 기업 관리 · 회원 관리에 보이는 목록.
@@ -30,8 +30,6 @@ export const COMPANY_SEED: MockCompany[] = [
   { id: JOINED_ONLY_COMPANY.id, name: JOINED_ONLY_COMPANY.name, businessNumber: '610-81-80008', representativeName: JOINED_ONLY_COMPANY.manager, bizType: '제조업', bizCategory: '자동차 부품', address: JOINED_ONLY_COMPANY.address, phone: '052-800-8000', email: JOINED_ONLY_COMPANY.email, status: 'ACTIVE', businessTypes: ['전기사용자'], employeeCount: 10, createdAt: daysAgo(3), updatedAt: daysAgo(3) },
   // 가입 신청 — 아직 승인 전(가입 검토 대기). 사업자등록증을 올리고 기다리는 기업(data/companies PENDING_SIGNUP_COMPANY)
   { id: PENDING_SIGNUP_COMPANY.id, name: PENDING_SIGNUP_COMPANY.name, businessNumber: '610-81-10010', representativeName: PENDING_SIGNUP_COMPANY.manager, bizType: '제조업', bizCategory: '정밀 기계 부품', address: PENDING_SIGNUP_COMPANY.address, phone: '052-110-1010', email: PENDING_SIGNUP_COMPANY.email, status: 'PENDING', businessTypes: ['전기사용자'], employeeCount: 22, createdAt: daysAgo(1), updatedAt: daysAgo(1) },
-  // 정지된 기업 — 관리자가 정지(data/companies SUSPENDED_COMPANY)
-  { id: SUSPENDED_COMPANY.id, name: SUSPENDED_COMPANY.name, businessNumber: '610-81-11011', representativeName: SUSPENDED_COMPANY.manager, bizType: '제조업', bizCategory: '화학 제품', address: SUSPENDED_COMPANY.address, phone: '052-111-1100', email: SUSPENDED_COMPANY.email, status: 'SUSPENDED', businessTypes: ['전기사용자'], employeeCount: 31, createdAt: daysAgo(200), updatedAt: daysAgo(20) },
   // PPA 계약만 있는 기업 — 거래 계약 CT-2026-0016(CO.MIPO)과 같은 번호(데모 기업, 2026-11-24 사용자)
   { id: 9, name: demoCompany(9).name, businessNumber: '610-81-90009', representativeName: '오세진', bizType: '제조업', bizCategory: '금속 가공', address: demoCompany(9).address, phone: '052-900-9000', email: 'info@mipotech.co.kr', status: 'ACTIVE', businessTypes: ['발전사업자'], employeeCount: 48, createdAt: daysAgo(170), updatedAt: daysAgo(6) },
 ];
@@ -60,6 +58,4 @@ export const USER_SEED: MockUser[] = [
   { id: 13, email: 'yoon@yeocheontech.co.kr', name: '윤서아', phone: '010-8000-0013', status: 'ACTIVE', companyId: JOINED_ONLY_COMPANY.id, companyName: JOINED_ONLY_COMPANY.name, roles: ['COMPANY'], isActive: true, department: '관리부', position: '사원', accountType: 'COMPANY_MEMBER', lastLoginAt: daysAgo(2), createdAt: daysAgo(2), updatedAt: daysAgo(2) },
   // 정지된 회원 — 관리자가 정지한 계정(로그인할 수 없다)
   { id: 14, email: 'kang@taesung.co.kr', name: '강민재', phone: '010-6000-0014', status: 'SUSPENDED', companyId: 6, companyName: demoCompany(6).name, roles: ['COMPANY'], isActive: false, department: '생산팀', position: '사원', accountType: 'COMPANY_MEMBER', lastLoginAt: daysAgo(35), createdAt: daysAgo(120), updatedAt: daysAgo(30) },
-  // 정지된 기업의 기업 관리자 — 회원은 활성이어도 기업이 정지라 로그인할 수 없다
-  { id: 15, email: SUSPENDED_COMPANY.email, name: SUSPENDED_COMPANY.manager, phone: '010-1100-0015', status: 'ACTIVE', companyId: SUSPENDED_COMPANY.id, companyName: SUSPENDED_COMPANY.name, roles: ['COMPANY'], isActive: true, department: '관리부', position: '부장', accountType: 'COMPANY_ADMIN', lastLoginAt: daysAgo(25), createdAt: daysAgo(200), updatedAt: daysAgo(20) },
 ];
