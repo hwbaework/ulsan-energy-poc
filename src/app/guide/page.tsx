@@ -27,7 +27,7 @@ interface GuidePlantSample {
 }
 
 const TABLE_SAMPLE: GuidePlantSample[] = [
-  { id: 1, type: 'SOLAR', name: '용인금속', capacity: 152.32, ok: true },
+  { id: 1, type: 'SOLAR', name: '용인금속', capacity: 304, ok: true },
   { id: 2, type: 'FUEL_CELL', name: '연료전지', capacity: 2000, ok: false },
 ];
 

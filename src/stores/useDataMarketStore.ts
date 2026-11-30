@@ -10,9 +10,10 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { ssrSafeStorage } from '@/lib/ssr-storage';
+import { KW, demoCompany } from '@/constants/demo-companies';
 import { HOLIDAYS_SEED, OP_RULE_DEFAULT, dayStatus, offAt, weekdayOf, WEEKDAY, type DayStatus } from '@/lib/op-calendar';
 
-export const DM_SEED_VERSION = 17; // 17 — 판매 중지 예약 기업을 태성산업에서 용인금속으로(2026-11-16 사용자). 16 — 판매 중지 · 이용 취소는 금월 말일까지(태성산업 판매 중지 예약, 한길 이용 취소 예약). 15 — 한일튜브 자가소비 · PPA 데이터 따로(설비 · 인버터가 따로), PPA 는 운전 칸
+export const DM_SEED_VERSION = 18; // 18 — 2026-11-30 용인금속 304 kW. 17 — 17 — 판매 중지 예약 기업을 태성산업에서 용인금속으로(2026-11-16 사용자). 16 — 판매 중지 · 이용 취소는 금월 말일까지(태성산업 판매 중지 예약, 한길 이용 취소 예약). 15 — 한일튜브 자가소비 · PPA 데이터 따로(설비 · 인버터가 따로), PPA 는 운전 칸
 
 export const DATA_KINDS = ['태양광 발전량'] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
@@ -46,12 +47,12 @@ export interface SellerCompany {
   from?: string;
 }
 export const DM_SELLERS: SellerCompany[] = [
-  { id: 2, name: '한길', solarKw: 90.88, from: '2025-05' }, // 계약 CT-2025-0003 시작 2025-05-01
-  { id: 4, companyId: 4, name: '한일튜브', unit: '자가소비', solarKw: 99.84 },
-  { id: 8, companyId: 4, name: '한일튜브', unit: 'PPA', solarKw: 329.6 },
-  { id: 5, name: '용인금속', solarKw: 152.32 },
-  { id: 6, name: '태성산업', solarKw: 46.08 },
-  { id: 7, name: '건호이엔씨', solarKw: 33.92 },
+  { id: 2, name: demoCompany(2).name, solarKw: KW.HANGIL, from: '2025-05' }, // 계약 CT-2025-0003 시작 2025-05-01
+  { id: 4, companyId: 4, name: demoCompany(4).name, unit: '자가소비', solarKw: KW.HANIL_SELF },
+  { id: 8, companyId: 4, name: demoCompany(4).name, unit: 'PPA', solarKw: KW.HANIL_PPA },
+  { id: 5, name: demoCompany(5).name, solarKw: KW.YONGIN },
+  { id: 6, name: demoCompany(6).name, solarKw: KW.TAESUNG },
+  { id: 7, name: demoCompany(7).name, solarKw: KW.GUNHO },
 ];
 /** 제공 기업 id */
 export const companyOfSeller = (c: SellerCompany) => c.companyId ?? c.id;

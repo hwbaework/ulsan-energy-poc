@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { User } from '@/types';
 import type { Persona } from '@/lib/persona';
 import { ssrSafeStorage } from '@/lib/ssr-storage';
+import { demoCompany } from '@/constants/demo-companies';
 
 /**
  * POC 인증 스토어 — 서버·쿠키 없이 역할 선택만으로 로그인 처리.
@@ -33,8 +34,8 @@ export const POC_USERS: Record<PocRole, User> = {
     department: '시설관리팀',
     status: 'ACTIVE',
     companyId: 2,
-    companyName: '한길',
-    companyAddress: '울산 남구 용연동 490-11',
+    companyName: demoCompany(2).name,
+    companyAddress: demoCompany(2).address,
     roles: ['CONSUMER_MANAGER'],
     createdAt: '2026-01-01T00:00:00',
     updatedAt: '2026-01-01T00:00:00',
@@ -47,8 +48,8 @@ export const POC_USERS: Record<PocRole, User> = {
     department: '발전운영팀',
     status: 'ACTIVE',
     companyId: 4,
-    companyName: '한일튜브', // 박발전 = 한일튜브 (전력거래 · 데이터 마켓 시드의 한일튜브 id 4)
-    companyAddress: '울산 남구 부곡동 273-6',
+    companyName: demoCompany(4).name, // 박발전 = 한일튜브 (전력거래 · 데이터 마켓 시드의 한일튜브 id 4)
+    companyAddress: demoCompany(4).address,
     roles: ['POWER_OPERATOR'],
     createdAt: '2026-01-01T00:00:00',
     updatedAt: '2026-01-01T00:00:00',
@@ -94,8 +95,8 @@ export const POC_EXTRA_ACCOUNTS: { role: PocRole; user: User }[] = [
       phone: '010-9000-0010',
       department: '설비팀',
       companyId: 9,
-      companyName: '미포테크',
-      companyAddress: '울산 남구 여천로 120',
+      companyName: demoCompany(9).name,
+      companyAddress: demoCompany(9).address,
     } as User,
   },
 ];

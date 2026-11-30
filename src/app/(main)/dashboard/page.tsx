@@ -204,9 +204,8 @@ function usePlantsYearlyEnergy(plantIds: number[], years: number[], todayStr: st
   }, [dataKey, plantIds.join(','), years.join(','), todayStr]);
 }
 
-/** 설비 용량 · 발전량 표시 — 1,000 이상이면 MW · MWh */
-const fmtKw = (v: number) =>
-  v >= 1000 ? `${(v / 1000).toFixed(2)} MW` : `${v.toLocaleString('ko-KR', { maximumFractionDigits: 2 })} kW`;
+/** 설비 용량 — 1,000 을 넘어도 kW 그대로(1,004.32 kW, 2026-11-30 사용자). 발전량은 1,000 이상이면 MWh */
+const fmtKw = (v: number) => `${v.toLocaleString('ko-KR', { maximumFractionDigits: 2 })} kW`;
 const fmtWon = (v: number) => (v > 0 ? `${Math.round(v).toLocaleString('ko-KR')} 원` : '- 원'); // 1원 단위 그대로
 // 금일은 kWh 그대로 (하루치를 MWh 로 보이지 않게)
 const fmtKwhDay = (v: number) => (v <= 0 ? '- kWh' : `${Math.round(v).toLocaleString('ko-KR')} kWh`);
@@ -352,7 +351,7 @@ export default function DashboardPage() {
   // 유형은 발전·공급 카드 안 셀렉트로 골라 각각 본다. 오른쪽 위 계약 유형 셀렉트 · 전년 발전량 칸은 없다(2026-11-24 사용자)
   const combo = !isAdmin && multiKind;
   const comboCapacity = allContractPlants.reduce((a, p) => a + p.capacity, 0);
-  // 관리자 총 설비 용량 — 유형 셀렉트와 상관없이 전체 계약(자가소비 + PPA) 합 = 852.64 kW(실제 대상 5곳 752.64 + 데모 기업 미포테크 PPA 100).
+  // 관리자 총 설비 용량 — 유형 셀렉트와 상관없이 전체 계약(자가소비 + PPA) 합 = 1,004.32 kW(실제 대상 5곳 904.32 + 데모 기업 미포테크 PPA 100).
   // 계약이 없는 연료전지(39.6 MW) · ORC(2.16 MW)는 세지 않는다 — 넣으면 42.51 MW 가 되는데 그 둘은 사업계획서의 계획 용량이고, 옆 카드(발전량 · 금액)도 태양광 계약 기준이다(2026-11-24 사용자: 실제를 바탕으로)
   const adminTotalCapacity = allContractPlants.filter((p) => p.contractKind).reduce((a, p) => a + p.capacity, 0);
   const ppaContracts = (multiKind ? pickedContracts : allContractPlants).filter((p) => p.contractKind === 'ONSITE');

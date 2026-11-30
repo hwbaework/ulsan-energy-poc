@@ -429,7 +429,7 @@ function GnbBar({
   return (
     <header
       className={cn(
-        'fixed top-0 left-0 right-0 z-50 flex h-[100px] bg-[#000C17] shadow-[0_3px_12px_0_rgba(0,93,189,0.5)] transition-transform duration-700 ease-in-out',
+        'fixed top-0 left-0 right-0 z-50 flex h-[100px] bg-[#000C17] border-b border-white/[0.08] shadow-[0_6px_16px_0_rgba(0,0,0,0.35)] transition-transform duration-700 ease-in-out',
         isMapMode && !gnbVisible && '-translate-y-full',
       )}
       onMouseEnter={handleHeaderMouseEnter}
@@ -437,7 +437,8 @@ function GnbBar({
     >
       {/* Logo */}
       <button onClick={() => router.push(PERSONA_HOME[persona])} className="flex items-center justify-center shrink-0 px-5">
-        <Image src="/images/logo.png" alt="에너지 플랫폼" width={100} height={100} priority />
+        {/* 로고 — 100 → 140(2026-11-30 사용자: 왼쪽 로고를 크게, 120~150 사이). 높이 35 — 오른쪽 계정 아이콘과 비슷한 키, 왼쪽 메뉴 칸(208) 안에 들어온다 */}
+        <Image src="/images/logo.png" alt="에너지 플랫폼" width={140} height={35} className="h-auto w-[140px]" priority />
       </button>
 
       {/* Center: Nav */}
@@ -878,11 +879,11 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   const isIframe = IFRAME_PATHS.includes(pathname);
 
   if (!hydrated || !authHydrated || !user) {
-    return <div className="min-h-screen bg-surface-dark bg-[url('/images/bg.jpg')] bg-cover bg-fixed bg-center" />;
+    return <div className="min-h-screen app-backdrop" />;
   }
 
   return (
-    <div className="min-h-screen bg-surface-dark bg-[url('/images/bg.jpg')] bg-cover bg-fixed bg-center">
+    <div className="min-h-screen app-backdrop">
       <GnbBar activeGnbTo={activeGnb?.to ?? null} items={visibleItems} persona={persona} isMapMode={isFullscreenMap} />
 
       {hasSidebar && !isFullscreenMap && !isIframe && <SubSidebar>{activeChildren!}</SubSidebar>}

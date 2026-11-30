@@ -9,6 +9,7 @@
 import { registerMock } from './registry';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { ELEC_FACTOR } from '@/lib/constants/emission-factor';
+import { REAL_COMPANIES, demoCapacityKw } from '@/constants/demo-companies';
 import { VOLUNTARY_MARKETS } from '@/mocks/edm/carbon';
 import type {
   Bulletin,
@@ -45,14 +46,8 @@ function apiError(message: string): Error {
 }
 const loginCompanyName = (): string => useAuthStore.getState().user?.companyName ?? '';
 
-/* 실제 대상 기업 5곳 — 자가소비 태양광 용량(kW) */
-const COMPANIES = [
-  { name: '한길', capacityKw: 90.88, address: '울산 남구 용연동 490-11' },
-  { name: '태성산업', capacityKw: 46.08, address: '울산 남구 여천동 358-8' },
-  { name: '건호이엔씨', capacityKw: 33.92, address: '울산 남구 부곡동 22-5' },
-  { name: '한일튜브', capacityKw: 429.44, address: '울산 남구 부곡동 273-6' }, // 자가소비 99.84 + PPA 329.6
-  { name: '용인금속', capacityKw: 152.32, address: '울산 남구 여천동 887-18' },
-] as const;
+/* 실제 대상 기업 5곳 — 태양광 용량(kW, 한일튜브는 자가소비 + PPA). 기업 기준표(demo-companies)에서 가져온다 */
+const COMPANIES = REAL_COMPANIES.map((c) => ({ name: c.name, capacityKw: demoCapacityKw(c.id), address: c.address }));
 const capacityOf = (name: string) => COMPANIES.find((c) => c.name === name)?.capacityKw ?? 0;
 /** 태양광 감축량(tCO₂eq) — 일 3.4시간 이용 × 일수 × 전력계수 */
 const solarReduction = (capacityKw: number, days: number) => round1(((capacityKw * 3.4 * days) / 1000) * ELEC_FACTOR);
@@ -655,7 +650,7 @@ const SOLAR_METHOD = '재생에너지(태양광) 전력 대체';
 const OFFSETS: ApiOffset[] = [
   { id: 1, company: '한길', name: '한길 태양광 90.88kW 자가소비', methodology: SOLAR_METHOD, status: 'MONITORING', kocIssued: 0, recDuplicate: false },
   { id: 2, company: '한일튜브', name: '한일튜브 태양광 429.44kW (자가소비 99.84 + PPA 329.6)', methodology: SOLAR_METHOD, status: 'ISSUED', kocIssued: solarReduction(429.44, 365), recDuplicate: true },
-  { id: 3, company: '용인금속', name: '용인금속 태양광 152.32kW 자가소비', methodology: SOLAR_METHOD, status: 'ISSUED', kocIssued: solarReduction(152.32, 365), recDuplicate: false },
+  { id: 3, company: '용인금속', name: `용인금속 태양광 ${capacityOf('용인금속')}kW 자가소비`, methodology: SOLAR_METHOD, status: 'ISSUED', kocIssued: solarReduction(capacityOf('용인금속'), 365), recDuplicate: false },
   { id: 4, company: '태성산업', name: '태성산업 태양광 46.08kW 자가소비', methodology: SOLAR_METHOD, status: 'APPROVED', kocIssued: 0, recDuplicate: false },
   { id: 5, company: '건호이엔씨', name: '건호이엔씨 태양광 33.92kW 자가소비', methodology: SOLAR_METHOD, status: 'PLAN', kocIssued: 0, recDuplicate: false },
 ];
@@ -693,7 +688,7 @@ const monitoringRes = (m: ApiMonitoring) => ({
 
 /* ── KOC→KCU 전환 ── (용인금속분 전환 완료 · 한일튜브분 REC 중복으로 차단) */
 const CONVERSIONS: ApiConversion[] = [
-  { id: 1, companyId: 2, offsetProjectId: 3, amount: solarReduction(152.32, 365), status: 'CONVERTED', recDuplicate: false, blockedReason: null, convertedAt: '2026-04-15T10:00:00' },
+  { id: 1, companyId: 2, offsetProjectId: 3, amount: solarReduction(capacityOf('용인금속'), 365), status: 'CONVERTED', recDuplicate: false, blockedReason: null, convertedAt: '2026-04-15T10:00:00' },
   { id: 2, companyId: 2, offsetProjectId: 2, amount: solarReduction(429.44, 365), status: 'CROSSCHECK_FAILED', recDuplicate: true, blockedReason: 'REC 발급 이력과 중복 (이중계상 차단)', convertedAt: null },
 ];
 let conversionSeq = CONVERSIONS.length;
@@ -702,8 +697,8 @@ const convertedOf = (projectId: number) =>
 
 /* ── KCU 원장 ── (불변식: SUM(amount) = 보유 KCU) */
 const KCU_LEDGER: KcuLedgerEntry[] = [
-  { id: 1, companyId: 2, entryType: 'CONVERT_IN', amount: solarReduction(152.32, 365), balanceAfter: solarReduction(152.32, 365), refType: 'CONVERSION', refId: 1, note: '용인금속 태양광 152.32kW 자가소비 KOC 전환', createdAt: '2026-04-15T10:00:00' },
-  { id: 2, companyId: 2, entryType: 'RETIRE', amount: -30, balanceAfter: round1(solarReduction(152.32, 365) - 30), refType: null, refId: null, note: '2025년 배출량 상쇄', createdAt: '2026-05-20T14:00:00' },
+  { id: 1, companyId: 2, entryType: 'CONVERT_IN', amount: solarReduction(capacityOf('용인금속'), 365), balanceAfter: solarReduction(capacityOf('용인금속'), 365), refType: 'CONVERSION', refId: 1, note: '용인금속 태양광 304kW 자가소비 KOC 전환', createdAt: '2026-04-15T10:00:00' },
+  { id: 2, companyId: 2, entryType: 'RETIRE', amount: -30, balanceAfter: round1(solarReduction(capacityOf('용인금속'), 365) - 30), refType: null, refId: null, note: '2025년 배출량 상쇄', createdAt: '2026-05-20T14:00:00' },
 ];
 const kcuBalance = () => round1(KCU_LEDGER.reduce((s, e) => s + e.amount, 0));
 

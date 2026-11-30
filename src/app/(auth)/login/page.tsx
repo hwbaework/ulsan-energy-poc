@@ -28,7 +28,6 @@ type LoginFormData = z.infer<typeof loginSchema>;
  * 3 칸 두 줄(2026-11-24 사용자) — 윗줄 한길 · 한일튜브 기업 관리자 · 관리자, 아랫줄 한길 · 한일튜브 기업 회원 · 테스트 기업(계약 없는 기업). 관리자는 하나(최고 관리자 없음).
  * 아이콘은 들어간 뒤 오른쪽 위 내 계정에도 같은 것(lib/account-icon)
  */
-const TEST_OPEN_KEY = 'login-test-accounts-open';
 const EMERALD = 'hover:border-emerald-400/60 hover:bg-emerald-500/10 text-emerald-300';
 const AMBER = 'hover:border-amber-400/60 hover:bg-amber-500/10 text-amber-300';
 const SKY = 'hover:border-sky-400/60 hover:bg-sky-500/10 text-sky-300';
@@ -59,24 +58,10 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const loginAs = useAuthStore((s) => s.loginAs);
   const [remember, setRemember] = useState(true);
-  // 테스트 계정 구역 — Alt + 1 로 통째로 숨기고 보인다(나중에 뺄 구역, 2026-11-24 사용자). 숨기면 화면에 아무 흔적도 남지 않는다. 상태는 이 브라우저에 기억
-  const [testOpen, setTestOpen] = useState(true);
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(TEST_OPEN_KEY) === '0') setTestOpen(false);
-    } catch {
-      /* 기억 못 해도 펼친 채로 */
-    }
-  }, []);
-  const toggleTest = () =>
-    setTestOpen((v) => {
-      try {
-        localStorage.setItem(TEST_OPEN_KEY, v ? '0' : '1');
-      } catch {
-        /* 무시 */
-      }
-      return !v;
-    });
+  // 테스트 계정 구역 — 들어올 때마다 숨김, Alt + 1 로 보이고 숨긴다(나중에 뺄 구역, 2026-11-24). 숨기면 화면에 아무 흔적도 남지 않는다.
+  // 펼친 상태를 기억하지 않는다 — 처음 들어온 사람에게 관리자 · 기업 계정이 보이지 않게(2026-11-30 사용자)
+  const [testOpen, setTestOpen] = useState(false);
+  const toggleTest = () => setTestOpen((v) => !v);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'Digit1' || e.code === 'Numpad1')) {

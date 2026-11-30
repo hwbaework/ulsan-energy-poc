@@ -51,12 +51,12 @@ interface State {
   reject: (id: number, note: string, at: string) => void;
 }
 
-const SEED_VERSION = 5; // 5 — 업태 · 종목이 필수가 되어 데모 요청은 종목 변경 하나. 4 — 데모 요청은 등록증 항목(업태 · 종목). 3 — 등록증 파일. 2 — 데모 변경 요청 한 건
+const SEED_VERSION = 6; // 6 — 2026-11-30 한길 기업 id 2(다른 시드와 같게). 5 — 업태 · 종목이 필수가 되어 데모 요청은 종목 변경 하나. 4 — 데모 요청은 등록증 항목(업태 · 종목). 3 — 등록증 파일. 2 — 데모 변경 요청 한 건
 /** 데모 — 한길 기업 관리자(이수용)가 종목을 새 등록증과 함께 바꾼 요청(검토 대기) */
 const SEED: CompanyChangeRequest[] = [
   {
     id: 1,
-    companyId: 3,
+    companyId: 2,
     companyName: '한길',
     changes: [
       { key: 'bizCategory', before: '플라스틱 제품', after: '플라스틱 제품, 금속 가공' },

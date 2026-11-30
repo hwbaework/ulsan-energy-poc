@@ -82,10 +82,11 @@ export interface MonitoringConsumer {
   address: string;
   latitude: number;
   longitude: number;
-  reTargetPct: number;
-  reCurrentPct: number;
-  monthlyDemandKwh: number;
-  monthlySupplyKwh: number;
+  /** 아래 넷은 근거 자료가 있을 때만(데모 시드에는 없다) */
+  reTargetPct?: number;
+  reCurrentPct?: number;
+  monthlyDemandKwh?: number;
+  monthlySupplyKwh?: number;
   todaySupplyKwh?: number;
 }
 

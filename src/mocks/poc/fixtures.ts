@@ -6,6 +6,7 @@ import { registerMock, pageOf } from './registry';
 import { NOTIFICATION_CATALOG, notifPathOf, notifResolveNameOf, type NotifAccount } from '@/lib/notification-catalog';
 import { getPersona } from '@/lib/persona';
 import { LASEE_PLANTS } from '@/constants/plant-mapping';
+import { DEMO_COMPANIES, KW, demoCapacityKw, demoCompany } from '@/constants/demo-companies';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { LaseeMonitoringPlant } from '@/api/monitoring/monitoring';
 import type { MonitoringConsumer, PlantContractKind, PlantAnomalySummary } from '@/types/monitoring';
@@ -23,16 +24,29 @@ import { FC_CAPACITY_KW, ORC_CAPACITY_KW, fuelCellAt, fuelCellTodayKwh, orcAt, o
 const NOW = '2026-09-15T10:00:00';
 
 /* ── 발전소·발전자산 (울산미포 7개소 — DT정리 v0.84 "2. 건물" 기준) ─────── */
+/** 발전소 상태 데모 — 건호이엔씨는 미조치 이상감지 1건 */
+const SOLAR_STATUS: Record<number, LaseeMonitoringPlant['status']> = { 17513: 'ANOMALY' };
 const PLANT_SPECS: Record<
   number,
   { type: 'SOLAR' | 'ORC' | 'FUEL_CELL'; capacity: number; status: LaseeMonitoringPlant['status']; contract?: PlantContractKind; contracts?: PlantContractKind[]; split?: { kind: PlantContractKind; capacityKw: number }[] }
 > = {
-  17511: { type: 'SOLAR', capacity: 152.32, status: 'NORMAL', contract: 'SELF_CONSUMPTION' }, // 용인금속 · 자가소비
-  17512: { type: 'SOLAR', capacity: 46.08, status: 'NORMAL', contract: 'SELF_CONSUMPTION' }, // 태성산업 · 자가소비
-  17513: { type: 'SOLAR', capacity: 33.92, status: 'ANOMALY', contract: 'SELF_CONSUMPTION' }, // 건호이엔씨 · 자가소비 (미조치 이상감지 1건)
-  17514: { type: 'SOLAR', capacity: 429.44, status: 'NORMAL', contract: 'ONSITE', contracts: ['SELF_CONSUMPTION', 'ONSITE'], split: [{ kind: 'SELF_CONSUMPTION', capacityKw: 99.84 }, { kind: 'ONSITE', capacityKw: 329.6 }] }, // 한일튜브 · 자가소비(99.84)+PPA(329.6)
-  17515: { type: 'SOLAR', capacity: 90.88, status: 'NORMAL', contract: 'SELF_CONSUMPTION' }, // 한길 · 자가소비
-  17516: { type: 'SOLAR', capacity: 100, status: 'NORMAL', contract: 'ONSITE' }, // 미포테크 · PPA 만(데모 기업, 2026-11-24 사용자)
+  // 태양광 6개소 — 용량 · 계약 유형은 기업 기준표(demo-companies)에서. 자가소비와 PPA 가 모두 있으면(한일튜브) 계약별로 나눈다
+  ...Object.fromEntries(
+    DEMO_COMPANIES.map((c) => {
+      const mixed = c.units.length > 1;
+      const main: PlantContractKind = mixed ? 'ONSITE' : (c.units[0]?.kind ?? 'SELF_CONSUMPTION');
+      return [
+        c.plantId,
+        {
+          type: 'SOLAR' as const,
+          capacity: demoCapacityKw(c.id),
+          status: SOLAR_STATUS[c.plantId] ?? ('NORMAL' as const),
+          contract: main,
+          ...(mixed ? { contracts: c.units.map((u) => u.kind), split: c.units.map((u) => ({ ...u })) } : {}),
+        },
+      ];
+    }),
+  ),
   17601: { type: 'FUEL_CELL', capacity: FC_CAPACITY_KW, status: 'NORMAL' }, // 연료전지 — 계약 유형 없음 · 39.6MW(사업계획서)
   17602: { type: 'ORC', capacity: ORC_CAPACITY_KW, status: 'NORMAL' }, // ORC — 계약 유형 없음 · 180kW × 12대(사업계획서 p.45, 수령 태그 ORC#1~#12)
 };
@@ -55,12 +69,7 @@ function inverter(n: number, capacity: number, ratio: number): LaseeMonitoringPl
 }
 
 const PLANT_ADDRESS: Record<number, string> = {
-  17511: '울산 남구 여천동 887-18',
-  17512: '울산 남구 여천동 358-8',
-  17513: '울산 남구 부곡동 22-5',
-  17514: '울산 남구 부곡동 273-6',
-  17515: '울산 남구 용연동 490-11',
-  17516: '울산 남구 여천로 120',
+  ...Object.fromEntries(DEMO_COMPANIES.map((c) => [c.plantId, c.address])),
   17601: '울산 남구 상개동 427-5',
   17602: '울산 남구 사평로 119',
 };
@@ -193,11 +202,15 @@ registerMock(/^\/external\/dx\/forecast$/, ({ query }) => {
 });
 
 /* ── 전기사용자 (지도 마커) ───────────────────────────────────── */
-export const CONSUMERS: MonitoringConsumer[] = [
-  { id: 1, companyId: 2, name: '한길', address: '울산 남구 용연동 490-11', latitude: 35.5091, longitude: 129.3402, reTargetPct: 30, reCurrentPct: 18.4, monthlyDemandKwh: 184000, monthlySupplyKwh: 33800, todaySupplyKwh: 1260 },
-  { id: 2, companyId: 4, name: '미포 정밀화학', address: '울산 남구 장생포로 55', latitude: 35.5012, longitude: 129.3521, reTargetPct: 20, reCurrentPct: 12.1, monthlyDemandKwh: 96000, monthlySupplyKwh: 11600, todaySupplyKwh: 410 },
-  { id: 3, companyId: 5, name: '온산 스틸', address: '울산 울주군 온산읍 산업로 12', latitude: 35.4788, longitude: 129.3574, reTargetPct: 40, reCurrentPct: 27.5, monthlyDemandKwh: 402000, monthlySupplyKwh: 110500, todaySupplyKwh: 3980 },
-];
+/** 전기사용자 — 기업 기준표의 6곳 그대로. RE 목표 · 월 수요 · 공급량은 근거 자료가 없어 넣지 않는다(2026-11-30 사용자) */
+export const CONSUMERS: MonitoringConsumer[] = DEMO_COMPANIES.map((c, i) => ({
+  id: i + 1,
+  companyId: c.id,
+  name: c.name,
+  address: c.address,
+  latitude: c.latitude,
+  longitude: c.longitude,
+}));
 registerMock(/^\/monitoring\/map\/consumers$/, () => CONSUMERS);
 registerMock(/^\/monitoring\/consumers\/(\d+)$/, ({ match }) => CONSUMERS.find((c) => c.id === Number(match[1])) ?? CONSUMERS[0]);
 
@@ -243,7 +256,8 @@ registerMock(/^\/power-stations\/(\d+)$/, ({ match }) => POWER_STATIONS.find((s)
 
 /* ── 전기사용자 사업장 ────────────────────────────────────── */
 export const SITES: ConsumerSite[] = [
-  { id: 1, companyId: 2, name: '한길', siteType: 'FACTORY', siteCode: 'ULS-01', address: '울산 남구 용연동 490-11', contractPowerKw: 1200, peakDemandKw: 940, rePercent: 18.4, status: 'ACTIVE' },
+  // 계약전력 · 최대수요 · RE 비율은 근거 자료가 없어 넣지 않는다(2026-11-30 사용자)
+  { id: 1, companyId: demoCompany(2).id, name: demoCompany(2).name, siteType: 'FACTORY', siteCode: 'ULS-01', address: demoCompany(2).address, status: 'ACTIVE' },
 ];
 registerMock(/^\/consumer\/sites$/, () => pageOf(SITES));
 registerMock(/^\/consumer\/sites\/(\d+)$/, ({ match }) => SITES.find((s) => s.id === Number(match[1])) ?? SITES[0]);
@@ -302,18 +316,18 @@ const NOTIFICATION_MESSAGE: Record<string, string> = {
   SAFETY_DANGER: '용인금속 인버터 #1 — 전기안전지수 48.0, 누설',
   SAFETY_WARNING: '태성산업 인버터 #1 — 전기안전지수 56.5, 전류',
   PREDICTIVE_SENSOR_STOP: '용인금속 인버터 #4 — 센서 수신 끊김', // 이상 감지 목록의 수신 끊김 건과 같게
-  TRADING_SELF_RECEIVED: '한길 → 관리자 : 90.88 kW 신청, 확인',
-  TRADING_SELF_TERMS: '관리자 → 태성산업 : 46.08 kW 조건 확정, 확인',
-  TRADING_SELF_UNCONFIRMED: '용인금속 → 관리자 : 152.32 kW 조건 변경, 확인',
-  TRADING_SELF_SIGN: '한길 → 관리자 : 90.88 kW 전자서명, 확인',
-  TRADING_SELF_APPROVED: '건호이엔씨 · 관리자 : 33.92 kW 승인',
-  TRADING_SELF_REJECTED: '관리자 → 건호이엔씨 : 33.92 kW 반려',
-  TRADING_PPA_RECEIVED: '한일튜브 → 관리자 : 50 kW 신청, 확인',
-  TRADING_PPA_TERMS: '관리자 → 한일튜브 : 329.6 kW 조건 확정, 확인',
-  TRADING_PPA_UNCONFIRMED: '한일튜브 → 관리자 : 329.6 kW 조건 변경, 확인',
-  TRADING_PPA_SIGN: '한일튜브 → 관리자 : 200 kW 전자서명, 확인',
-  TRADING_PPA_APPROVED: '한일튜브 · 관리자 : 329.6 kW 승인',
-  TRADING_PPA_REJECTED: '한일튜브 → 관리자 : 200 kW 반려',
+  TRADING_SELF_RECEIVED: `한길 → 관리자 : ${KW.HANGIL} kW 신청, 확인`,
+  TRADING_SELF_TERMS: `관리자 → 태성산업 : ${KW.TAESUNG} kW 조건 확정, 확인`,
+  TRADING_SELF_UNCONFIRMED: `용인금속 → 관리자 : ${KW.YONGIN} kW 조건 변경, 확인`,
+  TRADING_SELF_SIGN: `한길 → 관리자 : ${KW.HANGIL} kW 전자서명, 확인`,
+  TRADING_SELF_APPROVED: `건호이엔씨 · 관리자 : ${KW.GUNHO} kW 승인`,
+  TRADING_SELF_REJECTED: `관리자 → 건호이엔씨 : ${KW.GUNHO} kW 반려`,
+  TRADING_PPA_RECEIVED: `한일튜브 → 관리자 : ${KW.HANIL_PPA} kW 신청, 확인`,
+  TRADING_PPA_TERMS: `관리자 → 한일튜브 : ${KW.HANIL_PPA} kW 조건 확정, 확인`,
+  TRADING_PPA_UNCONFIRMED: `한일튜브 → 관리자 : ${KW.HANIL_PPA} kW 조건 변경, 확인`,
+  TRADING_PPA_SIGN: `한일튜브 → 관리자 : ${KW.HANIL_PPA} kW 전자서명, 확인`,
+  TRADING_PPA_APPROVED: `미포테크 · 관리자 : ${KW.MIPO} kW 승인`,
+  TRADING_PPA_REJECTED: `한일튜브 → 관리자 : ${KW.HANIL_PPA} kW 반려`,
   PPA_CONTRACT_CHANGE_REQUEST: '한길 → 관리자 : 기간 변경 신청',
   PPA_CONTRACT_CHANGE_SIGN: '태성산업 → 관리자 : O&M 변경 전자서명, 확인',
   PPA_CONTRACT_CHANGE_APPROVED: '관리자 → 한일튜브 : O&M 변경 승인',
@@ -346,7 +360,7 @@ const NOTIFICATION_TARGET: Record<string, string> = {
   TRADING_PPA_TERMS: '/view?id=5',
   TRADING_PPA_UNCONFIRMED: '/view?id=21',
   TRADING_PPA_SIGN: '/view?id=17',
-  TRADING_PPA_APPROVED: '/view?id=1',
+  TRADING_PPA_APPROVED: '/view?id=26',
   TRADING_PPA_REJECTED: '/view?id=19',
   PPA_CONTRACT_CHANGE_REQUEST: '/view?id=8',
   PPA_CONTRACT_CHANGE_SIGN: '/view?id=10',

@@ -243,7 +243,7 @@ export default function ReportsClient() {
   /* 미리보기에 그릴 문서 — PDF 도 이 문서 그대로 */
   const previewDoc = useMemo<ReportPreviewDoc | null>(() => {
     if (!selected) return null;
-    const cap = capacityTotal >= 1000 ? `${(capacityTotal / 1000).toFixed(2)} MW` : `${capacityTotal.toLocaleString()} kW`;
+    const cap = `${capacityTotal.toLocaleString('ko-KR', { maximumFractionDigits: 2 })} kW`; // 1,000 을 넘어도 kW 그대로(대시보드와 같게, 2026-11-30 사용자)
     // 계약 유형 — 발전소 하나(계약 하나)를 볼 때만. 자가소비 / onsite 에 따라 보고서 성격이 다르다
     const kind = plants[0]?.contractKind;
     const meta: [string, string][] = [

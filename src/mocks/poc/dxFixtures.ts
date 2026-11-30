@@ -7,6 +7,7 @@
 import { registerMock } from './registry';
 import { DX_SENSORS, DX_SAFETY_MODEL, isDxTarget, kst, type DxFeature, type DxLatest, type DxRiskLevel, type DxSafety, type DxSensor } from '@/lib/dx';
 import { LASEE_PLANTS } from '@/constants/plant-mapping';
+import { DEMO_COMPANIES, demoCapacityKw } from '@/constants/demo-companies';
 
 /** 결정적 난수 0~1 */
 const rnd = (a: number, b: number) => {
@@ -20,7 +21,9 @@ const sunAt = (ms: number) => {
   return Math.max(0, Math.sin(((h - 6) / 12) * Math.PI));
 };
 /** 센서 정격(kW) — 발전소 설비 용량을 센서 수로 나눔 */
-const RATED: Record<number, number> = { 17514: 429.44 / 4, 17511: 152.32 / 4, 17512: 46.08, 17515: 90.88, 17513: 33.92 };
+const RATED: Record<number, number> = Object.fromEntries(
+  DEMO_COMPANIES.map((c) => [c.plantId, demoCapacityKw(c.id) / Math.max(1, DX_SENSORS.filter((s) => s.plantId === c.plantId).length)]),
+);
 const idx = (s: DxSensor) => DX_SENSORS.indexOf(s);
 
 /** 센서별 특성 — 관찰·주의·중단 경우를 하나씩 */
