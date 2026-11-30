@@ -11,7 +11,7 @@ import { JOINED_ONLY_COMPANY, PENDING_SIGNUP_COMPANY } from './companies';
  * | 기업 관리자 | 자가소비(한길) · PPA(미포테크) · 자가소비 + PPA(한일튜브) · 계약 없음(여천테크) |
  * | 기업 회원 | 같은 네 기업에 한 명씩 — 기업 관리자와 달리 사업자등록증을 못 보고 운전 일정 · 결제 수단 · 정산 계좌는 보기만 |
  * | 관리자 | 운영용(실제 데이터) · 화면설계서용(모든 경우 · 샘플 알림) |
- * | 로그인 불가 | 가입 승인 대기인 기업 관리자(부곡정밀, 기업도 승인 전) · 승인 대기인 기업 회원(여천테크) · 정지된 회원(태성산업) — 누르고 [로그인]하면 막는 알림이 뜬다 |
+ * | 로그인 불가 | 가입 승인 대기인 기업 관리자(부곡정밀, 기업도 승인 전) · 승인 대기인 기업 회원(여천테크) — 누르고 [로그인]하면 막는 알림이 뜬다 |
  */
 export type TestAccountGroup = '기업 관리자' | '기업 회원' | '관리자' | '로그인 불가';
 
@@ -41,7 +41,6 @@ export const TEST_ACCOUNTS: TestAccount[] = [
   { no: 10, what: '화면설계서용', company: '모든 경우 · 샘플 알림', group: '관리자', kind: 'admin', email: 'admin-doc@test.com', tone: 'sky' },
   { no: 11, what: '승인 대기 · 기업 관리자', company: PENDING_SIGNUP_COMPANY.name, group: '로그인 불가', kind: 'companyAdmin', email: PENDING_SIGNUP_COMPANY.email, tone: 'rose' },
   { no: 12, what: '승인 대기 · 기업 회원', company: JOINED_ONLY_COMPANY.name, group: '로그인 불가', kind: 'companyMember', email: JOINED_ONLY_COMPANY.pendingMember.email, tone: 'rose' },
-  { no: 13, what: '정지 · 기업 회원', company: '태성산업', group: '로그인 불가', kind: 'companyMember', email: 'kang@taesung.co.kr', tone: 'rose' },
 ];
 
 /** 화면설계서용 관리자 계정인지 — 데이터를 나눌 때 이 값으로 가른다 */

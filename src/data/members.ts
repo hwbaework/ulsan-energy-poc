@@ -56,6 +56,4 @@ export const USER_SEED: MockUser[] = [
   // 기업 회원 — 계약 유형마다 한 명씩(기업 관리자와 무엇이 다른지: 사업자등록증 보기 · 운전 일정 · 결제 수단 · 정산 계좌 수정). 한길 최한길 · 한일튜브 김한일은 위에
   { id: 12, email: 'jung@mipotech.co.kr', name: '정하윤', phone: '010-9000-0012', status: 'ACTIVE', companyId: 9, companyName: demoCompany(9).name, roles: ['COMPANY'], isActive: true, department: '설비팀', position: '사원', accountType: 'COMPANY_MEMBER', lastLoginAt: daysAgo(3), createdAt: daysAgo(40), updatedAt: daysAgo(3) },
   { id: 13, email: 'yoon@yeocheontech.co.kr', name: '윤서아', phone: '010-8000-0013', status: 'ACTIVE', companyId: JOINED_ONLY_COMPANY.id, companyName: JOINED_ONLY_COMPANY.name, roles: ['COMPANY'], isActive: true, department: '관리부', position: '사원', accountType: 'COMPANY_MEMBER', lastLoginAt: daysAgo(2), createdAt: daysAgo(2), updatedAt: daysAgo(2) },
-  // 정지된 회원 — 관리자가 정지한 계정(로그인할 수 없다)
-  { id: 14, email: 'kang@taesung.co.kr', name: '강민재', phone: '010-6000-0014', status: 'SUSPENDED', companyId: 6, companyName: demoCompany(6).name, roles: ['COMPANY'], isActive: false, department: '생산팀', position: '사원', accountType: 'COMPANY_MEMBER', lastLoginAt: daysAgo(35), createdAt: daysAgo(120), updatedAt: daysAgo(30) },
 ];
