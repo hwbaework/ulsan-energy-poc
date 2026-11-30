@@ -4,6 +4,7 @@ import type { User } from '@/types';
 import type { Persona } from '@/lib/persona';
 import { localSafeStorage } from '@/lib/ssr-storage';
 import { demoCompany } from '@/data/companies';
+import { DOC_ADMIN_EMAIL } from '@/data/test-accounts';
 
 /**
  * POC 인증 스토어 — 서버·쿠키 없이 역할 선택만으로 로그인 처리.
@@ -62,6 +63,8 @@ export const POC_USERS: Record<PocRole, User> = {
  * 테스트 기업 — 가입만 하고 계약이 없는 기업의 기업 관리자(김테스트). 새로 가입한 기업이 보는 화면 확인용
  */
 export const POC_EXTRA_ACCOUNTS: { role: PocRole; user: User }[] = [
+  // 화면설계서용 관리자 — 모든 경우 · 알림까지 있는 데이터를 보는 관리자(2026-11-30 사용자). 사람은 운영용 관리자와 같다
+  { role: 'admin', user: { ...POC_USERS.admin, email: DOC_ADMIN_EMAIL } as User },
   {
     role: 'consumer',
     user: { ...POC_USERS.consumer, id: 8, email: 'choi@hangil.co.kr', name: '최한길', phone: '010-3000-0008' } as User,

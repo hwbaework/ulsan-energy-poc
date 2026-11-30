@@ -15,7 +15,8 @@ import { useAuthStore, roleFromEmail, type PocRole } from '@/stores/useAuthStore
 import { DEMO_SHORTCUTS, useAltDigit } from '@/lib/demo-shortcuts';
 import { PERSONA_HOME } from '@/lib/persona';
 import { cn } from '@/lib/utils';
-import { ACCOUNT_ICON, type AccountKind } from '@/lib/account-icon';
+import { ACCOUNT_ICON } from '@/lib/account-icon';
+import { TEST_ACCOUNTS, type TestAccount } from '@/data/test-accounts';
 
 const loginSchema = z.object({
   email: z.string().optional(),
@@ -25,25 +26,20 @@ const loginSchema = z.object({
 type LoginFormData = z.infer<typeof loginSchema>;
 
 /**
- * POC 계정 버튼 — 누르면 그 계정의 이메일이 이메일 칸에 들어간다. 들어가는 것은 [로그인]을 눌러야(2026-11-16 사용자). 이메일 글자는 버튼에 보이지 않는다
- * 3 칸 두 줄(2026-11-24 사용자) — 윗줄 한길 · 한일튜브 기업 관리자 · 관리자, 아랫줄 한길 · 한일튜브 기업 회원 · 테스트 기업(계약 없는 기업). 관리자는 하나(최고 관리자 없음).
+ * 테스트 계정 버튼 — 누르면 그 계정의 이메일이 이메일 칸에 들어간다. 들어가는 것은 [로그인]을 눌러야(2026-11-16 사용자). 이메일 글자는 버튼에 보이지 않는다.
+ * 계정 목록은 data/test-accounts 한 곳(2026-11-30 사용자: 딱 보면 뭐가 뭔지 알게) — 큰 글자 = 무엇을 보는 계정인지, 작은 글자 = 기업명, 묶음 = 계정 유형.
  * 아이콘은 들어간 뒤 오른쪽 위 내 계정에도 같은 것(lib/account-icon)
  */
-const EMERALD = 'hover:border-emerald-400/60 hover:bg-emerald-500/10 text-emerald-300';
-const AMBER = 'hover:border-amber-400/60 hover:bg-amber-500/10 text-amber-300';
-const SKY = 'hover:border-sky-400/60 hover:bg-sky-500/10 text-sky-300';
-const VIOLET = 'hover:border-violet-400/60 hover:bg-violet-500/10 text-violet-300';
-const ROLE_BUTTONS: { label: string; sub?: string; email: string; kind: AccountKind; tone: string }[] = [
-  // 이름은 기업명 — '전기사용자 / 발전사업자'는 계정 종류가 아니다(기업은 그렇게 가입하지 않는다, 계약 유형은 계약에 붙는 값). 계정 종류는 관리자 · 기업 관리자 · 기업 회원 셋(2026-11-24 사용자)
-  { label: '한길', sub: '기업 관리자', email: 'consumer@test.com', kind: 'companyAdmin', tone: EMERALD },
-  { label: '한일튜브', sub: '기업 관리자', email: 'operator@test.com', kind: 'companyAdmin', tone: AMBER },
-  { label: '관리자', email: 'admin@test.com', kind: 'admin', tone: SKY },
-  { label: '한길', sub: '기업 회원', email: 'choi@hangil.co.kr', kind: 'companyMember', tone: EMERALD },
-  { label: '한일튜브', sub: '기업 회원', email: 'kim@hanil.co.kr', kind: 'companyMember', tone: AMBER },
-  // 가입만 하고 계약이 없는 기업 — 새로 가입한 기업이 보는 화면(2026-11-24 사용자)
-  { label: '테스트 기업', sub: '기업 관리자', email: 'test@test.com', kind: 'companyAdmin', tone: VIOLET },
-  // PPA 계약만 있는 기업 — 한길(자가소비만) 아래 칸(2026-11-24 사용자)
-  { label: '미포테크', sub: '기업 관리자', email: 'ppa@test.com', kind: 'companyAdmin', tone: AMBER },
+const TONE: Record<TestAccount['tone'], string> = {
+  emerald: 'hover:border-emerald-400/60 hover:bg-emerald-500/10 text-emerald-300',
+  amber: 'hover:border-amber-400/60 hover:bg-amber-500/10 text-amber-300',
+  sky: 'hover:border-sky-400/60 hover:bg-sky-500/10 text-sky-300',
+  violet: 'hover:border-violet-400/60 hover:bg-violet-500/10 text-violet-300',
+};
+/** 묶음 — 기업 관리자 넷은 두 칸 두 줄, 관리자 둘과 기업 회원 하나는 세 칸 한 줄 */
+const ACCOUNT_ROWS: { title: string; cols: string; accounts: TestAccount[] }[] = [
+  { title: '기업 관리자', cols: 'grid-cols-2', accounts: TEST_ACCOUNTS.filter((a) => a.group === '기업 관리자') },
+  { title: '관리자 · 기업 회원', cols: 'grid-cols-3', accounts: TEST_ACCOUNTS.filter((a) => a.group !== '기업 관리자') },
 ];
 
 export default function LoginPage() {
@@ -113,30 +109,37 @@ function LoginForm() {
           <div className="flex-1 border-t border-white/[0.06]" />
         </div>
 
-        <div className={cn('mt-5 grid grid-cols-3 gap-2', !testOpen && 'hidden')}>
-          {ROLE_BUTTONS.map(({ label, sub, email, kind, tone }) => {
-            const Icon = ACCOUNT_ICON[kind];
-            return (
-              <button
-                key={email}
-                type="button"
-                onClick={() => {
-                  setValue('email', email, { shouldDirty: true });
-                  setFocus('password');
-                }}
-                className={cn(
-                  'flex items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 text-left transition-all duration-150 active:scale-95',
-                  tone,
-                )}
-              >
-                <Icon size={18} className="shrink-0" />
-                <span className="flex min-w-0 flex-col leading-tight">
-                  <span className="truncate text-xs font-semibold text-white">{label}</span>
-                  {sub && <span className="truncate text-[11px] font-normal text-white/80">{sub}</span>}
-                </span>
-              </button>
-            );
-          })}
+        <div className={cn('mt-4 space-y-4', !testOpen && 'hidden')}>
+          {ACCOUNT_ROWS.map((row) => (
+            <div key={row.title}>
+              <p className="mb-2 text-xs font-semibold text-white">{row.title}</p>
+              <div className={cn('grid gap-2', row.cols)}>
+                {row.accounts.map(({ what, company, email, kind, tone }) => {
+                  const Icon = ACCOUNT_ICON[kind];
+                  return (
+                    <button
+                      key={email}
+                      type="button"
+                      onClick={() => {
+                        setValue('email', email, { shouldDirty: true });
+                        setFocus('password');
+                      }}
+                      className={cn(
+                        'flex items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 text-left transition-all duration-150 active:scale-95',
+                        TONE[tone],
+                      )}
+                    >
+                      <Icon size={18} className="shrink-0" />
+                      <span className="flex min-w-0 flex-col leading-tight">
+                        <span className="truncate text-xs font-semibold text-white">{what}</span>
+                        <span className="truncate text-xs font-normal text-white">{company}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
         {/* 회원가입 — 흐린 회색 · 어두운 파랑이라 잘 안 보였다. 문장은 흰색, 링크는 밝은 파랑 굵게 + 밑줄(2026-11-24 사용자) */}
         <p className="mt-6 text-center text-sm text-white">
