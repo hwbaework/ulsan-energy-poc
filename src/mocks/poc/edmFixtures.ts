@@ -688,8 +688,8 @@ const monitoringRes = (m: ApiMonitoring) => ({
 
 /* ── KOC→KCU 전환 ── (용인금속분 전환 완료 · 한일튜브분 REC 중복으로 차단) */
 const CONVERSIONS: ApiConversion[] = [
-  { id: 1, companyId: 2, offsetProjectId: 3, amount: solarReduction(capacityOf('용인금속'), 365), status: 'CONVERTED', recDuplicate: false, blockedReason: null, convertedAt: '2026-04-15T10:00:00' },
-  { id: 2, companyId: 2, offsetProjectId: 2, amount: solarReduction(429.44, 365), status: 'CROSSCHECK_FAILED', recDuplicate: true, blockedReason: 'REC 발급 이력과 중복 (이중계상 차단)', convertedAt: null },
+  { id: 1, companyId: 5, offsetProjectId: 3, amount: solarReduction(capacityOf('용인금속'), 365), status: 'CONVERTED', recDuplicate: false, blockedReason: null, convertedAt: '2026-04-15T10:00:00' },
+  { id: 2, companyId: 2, offsetProjectId: 2, amount: solarReduction(capacityOf('한일튜브'), 365), status: 'CROSSCHECK_FAILED', recDuplicate: true, blockedReason: 'REC 발급 이력과 중복 (이중계상 차단)', convertedAt: null },
 ];
 let conversionSeq = CONVERSIONS.length;
 const convertedOf = (projectId: number) =>
@@ -697,8 +697,8 @@ const convertedOf = (projectId: number) =>
 
 /* ── KCU 원장 ── (불변식: SUM(amount) = 보유 KCU) */
 const KCU_LEDGER: KcuLedgerEntry[] = [
-  { id: 1, companyId: 2, entryType: 'CONVERT_IN', amount: solarReduction(capacityOf('용인금속'), 365), balanceAfter: solarReduction(capacityOf('용인금속'), 365), refType: 'CONVERSION', refId: 1, note: '용인금속 태양광 304kW 자가소비 KOC 전환', createdAt: '2026-04-15T10:00:00' },
-  { id: 2, companyId: 2, entryType: 'RETIRE', amount: -30, balanceAfter: round1(solarReduction(capacityOf('용인금속'), 365) - 30), refType: null, refId: null, note: '2025년 배출량 상쇄', createdAt: '2026-05-20T14:00:00' },
+  { id: 1, companyId: 5, entryType: 'CONVERT_IN', amount: solarReduction(capacityOf('용인금속'), 365), balanceAfter: solarReduction(capacityOf('용인금속'), 365), refType: 'CONVERSION', refId: 1, note: '용인금속 태양광 304kW 자가소비 KOC 전환', createdAt: '2026-04-15T10:00:00' },
+  { id: 2, companyId: 5, entryType: 'RETIRE', amount: -30, balanceAfter: round1(solarReduction(capacityOf('용인금속'), 365) - 30), refType: null, refId: null, note: '2025년 배출량 상쇄', createdAt: '2026-05-20T14:00:00' },
 ];
 const kcuBalance = () => round1(KCU_LEDGER.reduce((s, e) => s + e.amount, 0));
 

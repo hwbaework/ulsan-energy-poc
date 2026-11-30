@@ -7,6 +7,7 @@ import { NOTIFICATION_CATALOG, notifPathOf, notifResolveNameOf, type NotifAccoun
 import { getPersona } from '@/lib/persona';
 import { LASEE_PLANTS } from '@/constants/plant-mapping';
 import { DEMO_COMPANIES, KW, demoCapacityKw, demoCompany } from '@/constants/demo-companies';
+import { DX_SENSORS } from '@/lib/dx';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { LaseeMonitoringPlant } from '@/api/monitoring/monitoring';
 import type { MonitoringConsumer, PlantContractKind, PlantAnomalySummary } from '@/types/monitoring';
@@ -77,7 +78,12 @@ const PLANT_ADDRESS: Record<number, string> = {
 export const PLANTS: LaseeMonitoringPlant[] = LASEE_PLANTS.map((p, idx): LaseeMonitoringPlant => {
   const spec = PLANT_SPECS[p.laseeId] ?? { type: 'SOLAR', capacity: 300, status: 'NORMAL', contract: 'SELF_CONSUMPTION' };
   const ratio = spec.status === 'MAINTENANCE' ? 0 : spec.status === 'WARNING' ? 0.42 : 0.68 + (idx % 3) * 0.06;
-  const half = Math.round(spec.capacity / 2);
+  // 인버터 수 — 태양광은 DX 센서 수와 같게(센서 1개 = 인버터 1대: 한일튜브 · 용인금속 4대, 나머지 1대). 예지보전 · 안전 · 이상 감지의 '인버터 #n'과 같은 번호(2026-11-30 사용자).
+  // 연료전지 · ORC 는 센서가 없어 예전처럼 2대
+  const sensorCount = DX_SENSORS.filter((s) => s.plantId === p.laseeId).length;
+  const invCount = spec.type === 'SOLAR' ? Math.max(1, sensorCount) : 2;
+  const invCap = Math.round((spec.capacity / invCount) * 100) / 100;
+  const invNumbers = Array.from({ length: invCount }, (_, i) => i + 1);
   return {
     plantId: p.laseeId,
     name: p.name,
@@ -95,12 +101,9 @@ export const PLANTS: LaseeMonitoringPlant[] = LASEE_PLANTS.map((p, idx): LaseeMo
     connectionStatus: {
       rtuPower: 'ON',
       rtuConnection: spec.status === 'MAINTENANCE' ? 'ERROR' : 'NORMAL',
-      inverterConnections: [
-        { number: 1, state: 'NORMAL' },
-        { number: 2, state: spec.status === 'WARNING' ? 'ERROR' : 'NORMAL' },
-      ],
+      inverterConnections: invNumbers.map((n) => ({ number: n, state: n === invCount && spec.status === 'WARNING' ? ('ERROR' as const) : ('NORMAL' as const) })),
     },
-    inverters: [inverter(1, half, ratio), inverter(2, spec.capacity - half, ratio)],
+    inverters: invNumbers.map((n) => inverter(n, invCap, ratio)),
   };
 }).map((p) => {
   // 연료전지 · ORC — 목록 · 지도의 현재 출력 · 금일 발전량을 상세 화면(heat-plants)과 같은 값으로
@@ -311,7 +314,7 @@ const NOTIFICATION_MESSAGE: Record<string, string> = {
   ANOMALY_RTU_COMM: '태성산업 — RTU 통신 끊김',
   TYPHOON_WARNING: '울산동부, 울산서부 — 태풍경보 발효',
   HEAVY_RAIN_WARNING: '울산동부, 울산서부 — 호우경보 발효',
-  ANOMALY_INVERTER_COMM: '건호이엔씨 인버터 #2 — 통신 끊김', // 이상 감지 목록의 그 건과 같게(발전소마다 인버터는 #1 · #2 — '한길 인버터 #3'은 없는 설비였다, 2026-11-23 사용자)
+  ANOMALY_INVERTER_COMM: '건호이엔씨 인버터 #1 — 통신 끊김', // 이상 감지 목록의 그 건과 같게(인버터 수는 DX 센서 수와 같다 — 건호이엔씨 · 한길 · 태성산업 1대, 한일튜브 · 용인금속 4대. 없는 번호를 쓰지 않는다, 2026-11-30 사용자)
   // 내용 = 전기안전지수 + 가장 높은 위험 항목(값이 들어오는 항목만 — 전류 · 전압 · 누설 등, 아크는 제공 전이라 쓰지 않음, 2026-11-23 사용자)
   SAFETY_DANGER: '용인금속 인버터 #1 — 전기안전지수 48.0, 누설',
   SAFETY_WARNING: '태성산업 인버터 #1 — 전기안전지수 56.5, 전류',
@@ -687,7 +690,7 @@ function anomaly(
 export const ANOMALY_ROWS: MockAnomaly[] = [
   // 경고 · 통신오류 진행 중 — 건호이엔씨
   // 통신 끊김은 S-Energy 가 통신오류(1)로 준 값 그대로 — 시간 기준 없음, 문구는 짧게
-  anomaly(4, 17513, '인버터 #2 통신 끊김', '통신 끊김', 'warning', 'COMM_ERROR', daysAgo(0, 8, 40), []),
+  anomaly(4, 17513, '인버터 #1 통신 끊김', '통신 끊김', 'warning', 'COMM_ERROR', daysAgo(0, 8, 40), []),
   // 등급은 정상인데 통신만 오류 — 태성산업 (등급·통신은 별개 소스라 이런 건도 이상 목록에 뜬다)
   anomaly(8, 17511, 'RTU 전원 꺼짐', 'RTU 꺼짐', 'warning', 'POWER_OFF', daysAgo(0, 7, 20), []),
   anomaly(6, 17512, 'RTU 통신 끊김', '통신 끊김', 'normal', 'COMM_ERROR', daysAgo(0, 9, 55), []),
@@ -716,47 +719,3 @@ registerMock(/^\/monitoring\/plants\/(\d+)$/, ({ match }) => {
 // 이상감지 관리 목록 — 상세·상태 변경·조치 등록은 스펙에 없어 제공하지 않는다
 registerMock(/^\/anomalies$/, () => pageOf(ANOMALY_ROWS, 100));
 
-/* ── 전기안전 진단 (ITS API-006/007) — 발전소별 진단이 주기적으로 쌓이는 누적 로그 ── */
-// safetyIndex 0~100(높을수록 안전). risks 는 항목별 위험 점수(Double). reason 은 산출 근거 객체.
-type SafetyRiskScores = { current: number; voltage: number; leakage: number; harmonic: number; temperature: number; powerQuality: number; arc: number };
-interface SafetyDiag {
-  plantId: number;
-  safetyIndex: number;
-  riskLevel: string;
-  anomalyScore: number;
-  risks: SafetyRiskScores;
-  reason: string;
-}
-const SAFETY_DIAGS: SafetyDiag[] = [
-  { plantId: 17511, safetyIndex: 96, riskLevel: 'normal', anomalyScore: 4, risks: { current: 5.1, voltage: 3.2, leakage: 1.4, harmonic: 4.5, temperature: 2.0, powerQuality: 3.0, arc: 0.0 }, reason: '정상 범위' },
-  { plantId: 17512, safetyIndex: 93, riskLevel: 'normal', anomalyScore: 6, risks: { current: 6.0, voltage: 3.5, leakage: 2.0, harmonic: 5.0, temperature: 3.0, powerQuality: 3.2, arc: 0.0 }, reason: '정상 범위' },
-  { plantId: 17513, safetyIndex: 54, riskLevel: 'warning', anomalyScore: 41, risks: { current: 18.0, voltage: 6.0, leakage: 34.0, harmonic: 22.0, temperature: 9.0, powerQuality: 15.0, arc: 3.0 }, reason: '누설전류 상승 — 누전 점검 권장' },
-  { plantId: 17514, safetyIndex: 79, riskLevel: 'caution', anomalyScore: 18, risks: { current: 8.0, voltage: 4.0, leakage: 6.0, harmonic: 16.0, temperature: 15.0, powerQuality: 7.0, arc: 0.0 }, reason: '설비 온도 상승 추세 — 주의 관찰' },
-  { plantId: 17515, safetyIndex: 95, riskLevel: 'normal', anomalyScore: 5, risks: { current: 5.5, voltage: 3.0, leakage: 1.8, harmonic: 4.2, temperature: 2.5, powerQuality: 2.8, arc: 0.0 }, reason: '정상 범위' },
-];
-// 최근 6회분(10분 간격)을 발전소별로 쌓아 누적 로그를 만든다. 최신이 먼저.
-const SAFETY_ITEMS = (() => {
-  const rows: Record<string, unknown>[] = [];
-  const now = Date.now();
-  let id = 1;
-  for (let step = 0; step < 6; step++) {
-    const diagnosedAt = new Date(now - step * 10 * 60_000).toISOString().slice(0, 19);
-    for (const d of SAFETY_DIAGS) {
-      const plant = PLANTS.find((p) => p.plantId === d.plantId);
-      if (!plant) continue;
-      rows.push({
-        id: id++,
-        diagnosedAt,
-        plantId: d.plantId,
-        plantName: plant.name,
-        safetyIndex: d.safetyIndex,
-        riskLevel: d.riskLevel,
-        anomalyScore: d.anomalyScore,
-        risks: d.risks,
-        reason: { summary: d.reason },
-      });
-    }
-  }
-  return rows;
-})();
-registerMock(/^\/control\/safety\/items$/, () => SAFETY_ITEMS);
