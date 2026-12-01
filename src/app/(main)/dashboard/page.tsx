@@ -19,7 +19,9 @@ import { Select } from '@/components/ui/Select';
 import { cn } from '@/lib/utils';
 import { Breadcrumb } from '@/components/layout/Breadcrumb';
 import { useScopedPlants, usePlantsHistory } from '@/hooks/monitoring/useScopedPlants';
-import { expandByContract } from '@/lib/contract-plants';
+import { expandByContract, type ContractPlant } from '@/lib/contract-plants';
+import { unitDay, unitMonthKwh } from '@/lib/generation';
+import { useHydrateTradingPoc, useTradingPocStore } from '@/stores/useTradingPocStore';
 import { CONTRACT_KIND, CONTRACT_KIND_LABEL, CONTRACT_KIND_ORDER } from '@/lib/design';
 import type { PlantContractKind } from '@/types/monitoring';
 import { useMyPlantIds } from '@/hooks/monitoring/useMyPlantFilter';
@@ -194,7 +196,7 @@ function usePlantsYearlyEnergy(plantIds: number[], years: number[], todayStr: st
   }, [dataKey, plantIds.join(','), years.join(','), todayStr]);
 }
 
-/** 설비 용량 — 1,000 을 넘어도 kW 그대로(1,004.32 kW, 2026-11-30 사용자). 발전량은 1,000 이상이면 MWh */
+/** 설비 용량 — 1,000 을 넘어도 kW 그대로(1,004.96 kW, 2026-11-30 사용자). 발전량은 1,000 이상이면 MWh */
 const fmtKw = (v: number) => `${v.toLocaleString('ko-KR', { maximumFractionDigits: 2 })} kW`;
 const fmtWon = (v: number) => (v > 0 ? `${Math.round(v).toLocaleString('ko-KR')} 원` : '- 원'); // 1원 단위 그대로
 // 금일은 kWh 그대로 (하루치를 MWh 로 보이지 않게)
@@ -318,14 +320,51 @@ export default function DashboardPage() {
   const monthNo = Number(todayStr.slice(5, 7));
   // 계약 유형을 고르는 화면은 고른 계약 몫(share)만, 그 밖은 설비 전체
   const kpiCapacity = multiKind ? pickedContracts.reduce((a, p) => a + p.capacity, 0) : plant.capacity;
-  // 금일 발전량 — 금일 지금까지(발전소 dailyEnergy 합)
-  const todayKwh = multiKind ? pickedContracts.reduce((a, p) => a + (p.dailyEnergy ?? 0), 0) : plant.dailyEnergy;
-  const monthKwh = multiKind
-    ? pickedContracts.reduce((a, p) => a + (kpiByPlant[p.plantId]?.[todayYear]?.months[monthNo - 1] ?? 0) * p.share, 0)
-    : scopedIds.reduce((a, id) => a + (kpiByPlant[id]?.[todayYear]?.months[monthNo - 1] ?? 0), 0);
+  // PPA 계약의 발전량 — 인버터가 꺼진 시간(주말 · 공휴일 · 운전 시간 밖)을 뺀 값. 청구서 사용량과 같은 식(lib/generation unitDay)이다.
+  // 전에는 '발전소 발전량 × 계약 몫'이라 꺼진 시간의 발전량까지 들어가 청구서와 어긋났다(2026-12-01 사용자)
+  const hourNow = new Date().getHours();
+  const dayNo = Number(todayStr.slice(8, 10));
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  type Scope = 'today' | 'month' | 'year';
+  const ppaKwh = (p: ContractPlant, scope: Scope): number => {
+    const dayKwh = (date: string) => {
+      const d = unitDay(p.plantId, p.capacity, 'ONSITE', date);
+      return date === todayStr ? d.hourly.reduce((a, v, h) => (h <= hourNow ? a + v : a), 0) : d.kwh;
+    };
+    // 지난 달은 달 전체, 금월은 1일 ~ 금일 지금까지
+    const monthKwhOf = (m: number) => {
+      const ym = `${todayYear}-${pad2(m)}`;
+      if (m < monthNo) return unitMonthKwh(p.plantId, p.capacity, 'ONSITE', ym);
+      let s = 0;
+      for (let d = 1; d <= dayNo; d++) s += dayKwh(`${ym}-${pad2(d)}`);
+      return s;
+    };
+    if (scope === 'today') return Math.round(dayKwh(todayStr));
+    if (scope === 'month') return Math.round(monthKwhOf(monthNo));
+    let y = 0;
+    for (let m = 1; m <= monthNo; m++) y += monthKwhOf(m);
+    return Math.round(y);
+  };
+  /** 계약 설비 하나의 발전량 — PPA 는 위 식, 자가소비는 발전소 이력 × 계약 몫 */
+  const kwhOf = (p: ContractPlant, scope: Scope): number =>
+    p.contractKind === 'ONSITE'
+      ? ppaKwh(p, scope)
+      : scope === 'today'
+        ? (p.dailyEnergy ?? 0)
+        : scope === 'month'
+          ? (kpiByPlant[p.plantId]?.[todayYear]?.months[monthNo - 1] ?? 0) * p.share
+          : (kpiByPlant[p.plantId]?.[todayYear]?.total ?? 0) * p.share;
+  // 금일 · 금월 발전량 — 고른 계약(유형을 고르는 화면) 또는 자기 계약 전부
+  const kpiPlants = multiKind ? pickedContracts : allContractPlants;
+  const todayKwh = kpiPlants.reduce((a, p) => a + kwhOf(p, 'today'), 0);
+  const monthKwh = kpiPlants.reduce((a, p) => a + kwhOf(p, 'month'), 0);
 
   // PPA 계약 단가 — 관리자 설정 › 에너지 설정 PPA_UNIT_PRICE (없으면 예전 기본값)
   const ppaUnitPrice = Number(energySettings?.PPA_UNIT_PRICE ?? 0) || 92.6;
+  // 금액은 그 계약의 단가로 — 청구서와 같은 값. 계약을 못 찾을 때만 에너지 설정의 단가(전에는 늘 설정 값이라 계약 단가가 다른 계약은 청구서와 금액이 달랐다, 2026-12-01)
+  useHydrateTradingPoc();
+  const tradeContracts = useTradingPocStore((s) => s.contracts);
+  const ppaPriceOf = (plantId: number) => tradeContracts.find((c) => c.kind === 'ONSITE' && c.status === 'ACTIVE' && c.plantId === plantId)?.unitPrice || ppaUnitPrice;
   // 카드는 계약 유형을 따른다 — 자가소비: 설비 용량 · 전년 · 금월 · 금일 발전량(전기사용자 대시보드와 같다)
   //                         PPA · 관리자: 설비 용량 · 금월 · 금일 발전량 · 금일 금액
   const viewKind: PlantContractKind | undefined = multiKind ? kindSel : kindChoices[0];
@@ -338,7 +377,7 @@ export default function DashboardPage() {
   // 유형은 발전·공급 카드 안 셀렉트로 골라 각각 본다. 오른쪽 위 계약 유형 셀렉트 · 전년 발전량 칸은 없다(2026-11-24 사용자)
   const combo = !isAdmin && multiKind;
   const comboCapacity = allContractPlants.reduce((a, p) => a + p.capacity, 0);
-  // 관리자 총 설비 용량 — 유형 셀렉트와 상관없이 전체 계약(자가소비 + PPA) 합 = 1,004.32 kW(실제 대상 5곳 904.32 + 데모 기업 미포테크 PPA 100).
+  // 관리자 총 설비 용량 — 유형 셀렉트와 상관없이 전체 계약(자가소비 + PPA) 합 = 1,004.96 kW(실제 대상 5곳 904.32 + 데모 기업 미포테크 PPA 100).
   // 계약이 없는 연료전지(39.6 MW) · ORC(2.16 MW)는 세지 않는다 — 넣으면 42.51 MW 가 되는데 그 둘은 사업계획서의 계획 용량이고, 옆 카드(발전량 · 금액)도 태양광 계약 기준이다(2026-11-24 사용자: 실제를 바탕으로)
   const adminTotalCapacity = allContractPlants.filter((p) => p.contractKind).reduce((a, p) => a + p.capacity, 0);
   const ppaContracts = (multiKind ? pickedContracts : allContractPlants).filter((p) => p.contractKind === 'ONSITE');
@@ -361,14 +400,14 @@ export default function DashboardPage() {
     return out;
   }, [ppaOff]);
   // 관리자 PPA — 금년 · 금월 발전량(PPA 몫), 금액은 금일만
-  const yearKwh = ppaContracts.reduce((a, p) => a + (kpiByPlant[p.plantId]?.[todayYear]?.total ?? 0) * p.share, 0);
+  const yearKwh = ppaContracts.reduce((a, p) => a + kwhOf(p, 'year'), 0);
   // 금일 금액 — PPA 몫의 금일 발전량 × PPA 단가
-  const comboYearKwh = allContractPlants.reduce((a, p) => a + (kpiByPlant[p.plantId]?.[todayYear]?.total ?? 0) * p.share, 0);
-  const comboMonthKwh = allContractPlants.reduce((a, p) => a + (kpiByPlant[p.plantId]?.[todayYear]?.months[monthNo - 1] ?? 0) * p.share, 0);
-  const comboTodayAmount = allContractPlants.filter((p) => p.contractKind === 'ONSITE').reduce((sum, p) => sum + (p.dailyEnergy ?? 0) * ppaUnitPrice, 0);
+  const comboYearKwh = allContractPlants.reduce((a, p) => a + kwhOf(p, 'year'), 0);
+  const comboMonthKwh = allContractPlants.reduce((a, p) => a + kwhOf(p, 'month'), 0);
+  const comboTodayAmount = allContractPlants.filter((p) => p.contractKind === 'ONSITE').reduce((sum, p) => sum + kwhOf(p, 'today') * ppaPriceOf(p.plantId), 0);
   const todayAmount = (multiKind ? pickedContracts : allContractPlants)
     .filter((p) => p.contractKind === 'ONSITE')
-    .reduce((sum, p) => sum + (p.dailyEnergy ?? 0) * ppaUnitPrice, 0);
+    .reduce((sum, p) => sum + kwhOf(p, 'today') * ppaPriceOf(p.plantId), 0);
 
   // ── CO₂ 저감 — 역할 공통: 월·년 + ‹ 연도 › 피커. 관리자는 회사 셀렉트로 한 회사, 그 외는 자사 계약 발전소(전체 + 발전소별 선)
   const co2Plants = isAdmin ? companyContracts : allContractPlants;
@@ -464,11 +503,13 @@ export default function DashboardPage() {
   const genIds = useMemo(() => (isAdmin ? (selectedCompany ? [selectedCompany.plantId] : EMPTY_IDS) : scopedIds), [isAdmin, selectedCompany, scopedIds]);
   // 고른 회사 카드 — 기간별 발전량 · 금액(계약 단가: 자가소비 = 한전 단가, PPA = PPA 단가)
   const selKwh: Record<TimeUnit, number> = {
-    hour: selectedCompany?.dailyEnergy ?? 0,
-    day: (kpiByPlant[selectedCompany?.plantId ?? 0]?.[todayYear]?.months[monthNo - 1] ?? 0) * (selectedCompany?.share ?? 1),
-    month: (kpiByPlant[selectedCompany?.plantId ?? 0]?.[todayYear]?.total ?? 0) * (selectedCompany?.share ?? 1),
+    hour: selectedCompany ? kwhOf(selectedCompany, 'today') : 0,
+    day: selectedCompany ? kwhOf(selectedCompany, 'month') : 0,
+    month: selectedCompany ? kwhOf(selectedCompany, 'year') : 0,
   };
   const selUnitPrice = Number(energySettings?.[CONTRACT_KIND[selectedCompany?.contractKind ?? 'ONSITE'].priceKey] ?? 0) || (selectedCompany?.contractKind === 'SELF_CONSUMPTION' ? 0 : ppaUnitPrice);
+  // PPA 는 그 계약의 단가(위 ppaPriceOf), 자가소비는 에너지 설정의 한전 단가(절감액)
+  const selPrice = selectedCompany?.contractKind === 'ONSITE' ? ppaPriceOf(selectedCompany.plantId) : selUnitPrice;
   const PERIOD_LABEL: Record<TimeUnit, string> = { hour: '금일', day: '금월', month: '금년' };
   // 일별 차트: 선택 월의 1일~말일 범위
   const dailyRange = useMemo(() => {
@@ -698,7 +739,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="rounded-lg bg-white/[0.03] ring-1 ring-white/[0.06] p-3">
                     <p className="text-sm text-slate-300">{`${PERIOD_LABEL[genCtl.tu]} 금액`}</p>
-                    <p className="text-xl font-semibold text-white tabular-nums mt-1">{fmtWon(selKwh[genCtl.tu] * selUnitPrice)}</p>
+                    <p className="text-xl font-semibold text-white tabular-nums mt-1">{fmtWon(selKwh[genCtl.tu] * selPrice)}</p>
                   </div>
                 </div>
               )}

@@ -4,7 +4,7 @@
  * 태그 근거: 에자자 모니터링 data_연료전지_261029.xlsx · data_ORC_261029.xlsx (2026-10-29 수령)
  *  - 연료전지: #1 · #2 · #3 호기 × 11개 태그(온수 유량 · 온도 · 운전 대수 · 발전 · 열량 · 효율). DCS → WAGO PLC(ORC) 로 들어온다
  *  - ORC: 전력(MOF · ACB) + Group1 온수(Hot Loop) · 냉각(Cold Loop · 드라이쿨러 10대) + ORC#1~#12 모듈 태그
- * 용량 근거: 3차년도 사업계획서 — 연료전지 39.6MW(p.-6 · 28), ORC 180kW 모듈 2그룹 × 6대(p.45~46)
+ * 용량 근거: 3차년도 사업계획서 — 연료전지 39.6MW(p.-6 · 28), ORC 모듈 2그룹 × 6대(p.45~46, 모듈 용량은 아래 ORC_MODULE_KW 설명)
  *
  * 값은 데모 시드 — 실제 수집 전까지 아래 식으로 만든다(같은 시각이면 늘 같은 값).
  *  - 연료전지: 운전 대수 × 대당 출력(39.6MW ÷ 117대) × 부하율, 열량 = 발전 ÷ 전기효율 × 열효율, 유량 = 열량 ÷ ΔT
@@ -12,9 +12,11 @@
  */
 
 export const FC_CAPACITY_KW = 39_600;
-export const ORC_MODULE_KW = 180;
+/** ORC — 1.8 MW(모듈 12기, 150 kW × 12). 26년도 연차평가 발표자료 p.12 · p.17 'ORC 발전은 1.8MW가 일괄 준공'.
+ *  전에는 사업계획서 p.45 의 180 kW × 12 = 2,160 kW 였다 — 두 자료의 값이 달라 최근 자료(발표자료)를 따른다(2026-12-01 사용자) */
+export const ORC_MODULE_KW = 150;
 export const ORC_MODULES = 12;
-export const ORC_CAPACITY_KW = ORC_MODULE_KW * ORC_MODULES; // 2,160 kW
+export const ORC_CAPACITY_KW = ORC_MODULE_KW * ORC_MODULES; // 1,800 kW
 
 /* ── 결정적 잡음 ─────────────────────────────────────────── */
 const noise = (n: number, salt: number) => {

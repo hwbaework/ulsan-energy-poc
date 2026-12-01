@@ -54,7 +54,7 @@ const PLANT_SPECS: Record<
     }),
   ),
   17601: { type: 'FUEL_CELL', capacity: FC_CAPACITY_KW, status: 'NORMAL' }, // 연료전지 — 계약 유형 없음 · 39.6MW(사업계획서)
-  17602: { type: 'ORC', capacity: ORC_CAPACITY_KW, status: 'NORMAL' }, // ORC — 계약 유형 없음 · 180kW × 12대(사업계획서 p.45, 수령 태그 ORC#1~#12)
+  17602: { type: 'ORC', capacity: ORC_CAPACITY_KW, status: 'NORMAL' }, // ORC — 계약 유형 없음 · 150kW × 12대 = 1.8MW(발표자료 p.12, 전에는 사업계획서 p.45 의 180kW, 수령 태그 ORC#1~#12)
   17603: { type: 'EV_CHARGER', capacity: 0, status: 'NORMAL' }, // EV 충전설비 6대 — 한 대당 용량은 자료에 없어 넣지 않는다(lib/ev-chargers)
 };
 
@@ -144,14 +144,33 @@ function contractPlants(): LaseeMonitoringPlant[] {
   return useTradingPocStore
     .getState()
     .contracts.filter((c) => c.status === 'ACTIVE' && c.plantId != null && !PLANTS.some((p) => p.plantId === c.plantId))
-    .map((c, i) =>
-      buildPlant(
+    .map((c, i) => {
+      const built = buildPlant(
         { laseeId: c.plantId!, name: c.plantName || c.consumerCompanyName },
         PLANTS.length + i,
         { type: 'SOLAR', capacity: c.capacityKw, status: 'NORMAL', contract: c.kind },
         c.address,
-      ),
-    );
+      );
+      // 누적 발전량 — 승인된 때부터 지금까지의 합(시드 발전소의 '용량 × 1,650'은 여러 해 운영한 값이라 오늘 생긴 발전소에는 맞지 않는다)
+      const total = kwhSince(c.capacityKw, c.plantId!, c.signedAt ?? c.createdAt);
+      const n = Math.max(1, built.inverters?.length ?? 1);
+      return { ...built, totalEnergy: total, inverters: built.inverters?.map((inv) => ({ ...inv, totalEnergy: Math.round(total / n) })) };
+    });
+}
+/** 그 시각부터 지금까지의 발전량(kWh) — 날마다 시간별 출력의 합. 시작 전 시간은 발전량 식(lib/generation)이 이미 0으로 둔다 */
+function kwhSince(capacityKw: number, plantId: number, sinceIso: string): number {
+  const kst = new Date(Date.now() + 9 * 3600_000);
+  const today = kst.toISOString().slice(0, 10);
+  const hourNow = kst.getUTCHours();
+  let sum = 0;
+  for (let d = new Date(`${sinceIso.slice(0, 10)}T00:00:00Z`); ; d.setUTCDate(d.getUTCDate() + 1)) {
+    const date = d.toISOString().slice(0, 10);
+    if (date > today) break;
+    plantHourlyKw(capacityKw, plantId, date).forEach((v, h) => {
+      if (date < today || h <= hourNow) sum += v;
+    });
+  }
+  return Math.round(sum);
 }
 /** 지금 있는 발전소 전부 — 시드 + 새 계약 */
 const allPlants = (): LaseeMonitoringPlant[] => [...PLANTS, ...contractPlants()];

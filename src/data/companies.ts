@@ -29,8 +29,8 @@ export interface DemoCompany {
 export const DEMO_COMPANIES: DemoCompany[] = [
   { id: 2, name: '한길', address: '울산 남구 용연동 490-11', plantId: 17515, latitude: 35.475747, longitude: 129.360551, units: [{ kind: 'SELF_CONSUMPTION', capacityKw: 90.88 }] },
   { id: 4, name: '한일튜브', address: '울산 남구 부곡동 273-6', plantId: 17514, latitude: 35.5062, longitude: 129.3321, units: [{ kind: 'SELF_CONSUMPTION', capacityKw: 99.84 }, { kind: 'ONSITE', capacityKw: 329.6 }] },
-  // 152 kW 자가소비 계약 2건을 합친 값(2026-11-30 사용자)
-  { id: 5, name: '용인금속', address: '울산 남구 여천동 887-18', plantId: 17511, latitude: 35.515211, longitude: 129.347216, units: [{ kind: 'SELF_CONSUMPTION', capacityKw: 304 }] },
+  // 자가소비 계약 2건을 합친 값(2026-11-30 사용자). 304.64 kW — 26년도 연차평가 발표자료 p.25 구축 현황 표(전에는 304, 2026-12-01 사용자)
+  { id: 5, name: '용인금속', address: '울산 남구 여천동 887-18', plantId: 17511, latitude: 35.515211, longitude: 129.347216, units: [{ kind: 'SELF_CONSUMPTION', capacityKw: 304.64 }] },
   { id: 6, name: '태성산업', address: '울산 남구 여천동 358-8', plantId: 17512, latitude: 35.5135, longitude: 129.3458, units: [{ kind: 'SELF_CONSUMPTION', capacityKw: 46.08 }] },
   { id: 7, name: '건호이엔씨', address: '울산 남구 부곡동 22-5', plantId: 17513, latitude: 35.505049, longitude: 129.330609, units: [{ kind: 'SELF_CONSUMPTION', capacityKw: 33.92 }] },
   { id: 9, name: '미포테크', address: '울산 남구 여천로 120', plantId: 17516, latitude: 35.5108, longitude: 129.3415, units: [{ kind: 'ONSITE', capacityKw: 100 }], demo: true },

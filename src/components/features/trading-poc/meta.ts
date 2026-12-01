@@ -85,7 +85,8 @@ export const CHANGE_STATE_TONE: Record<ChangeState, StatusTone> = {
 };
 
 export const PARTY_LABEL: Record<Party, string> = {
-  generator: '발전사업자',
+  // 기업 계정은 계약 유형과 상관없이 '기업' — 전기사용자 / 발전사업자는 계정 종류가 아니다. 전에는 자가소비를 신청한 기업도 '(발전사업자)'로 나왔다(2026-12-01)
+  generator: '기업',
   consumer: '기업',
   spc: '관리자',
 };

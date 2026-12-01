@@ -37,6 +37,8 @@ export default function DiagnosisPage() {
   const user = useAuthStore((s) => s.user);
   const toast = useToastStore((s) => s.add);
   const createDiagnosis = useCreateDiagnosis();
+  // 신규 기업 등록(직접 입력)은 여기에는 둔다(2026-12-01 사용자) — 가입 전 기업도 진단해 볼 수 있어야 한다.
+  // 거래 신청은 2026-11-24 에 뺐다(동의 · 전자서명을 할 계정이 있어야 해서). 두 화면이 다른 것은 일부러다
   // 관리자만 — 전화로 들어온 신규 기업도 진단: 기존 기업을 고르거나 기업명·기업 주소를 직접 입력. 그 외는 로그인(가입) 값 고정
   const isAdmin = getPersona(user) === 'admin';
   const [target, setTarget] = useState({ pick: '', name: '', address: '' });
@@ -78,9 +80,15 @@ export default function DiagnosisPage() {
       co2f: energyNum(energySettings, 'CO2_EMISSION_FACTOR', p.co2f),
       climateChg: energyNum(energySettings, 'CLIMATE_CHG', p.climateChg ?? CLIMATE_CHG),
       fuelAdj: energyNum(energySettings, 'FUEL_ADJ', p.fuelAdj ?? FUEL_ADJ),
-      // 자가소비 설치단가 — 관리 › 에너지 설정(무료진단 화면엔 칸이 없다)
       tariff: latestTable(kepcoTable),
-      ppa: { ...p.ppa, op: opRatios(yr), opDays: yr.op, opYear: opYearNo },
+      // PPA 단가 — 관리 › 에너지 설정의 PPA 계약 단가(대시보드 · 계약 샘플과 같은 값). 설치 단가는 data/energy-settings INSTALL_UNIT_PRICE
+      ppa: {
+        ...p.ppa,
+        segs: p.ppa.segs.map((sg) => ({ ...sg, price: energyNum(energySettings, 'PPA_UNIT_PRICE', sg.price) })) as typeof p.ppa.segs,
+        op: opRatios(yr),
+        opDays: yr.op,
+        opYear: opYearNo,
+      },
     }));
   }, [energySettings, kepcoTable, holidays, opYearNo]);
   const [view, setView] = useState<View>({ kind: 'input' });

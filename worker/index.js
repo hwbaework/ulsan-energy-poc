@@ -45,10 +45,48 @@ async function weatherWarnings(request, env, ctx) {
   return res;
 }
 
+/**
+ * 지금 날씨 — /api/weather/now. 기상청 API허브 방재기상관측(AWS) 매분자료(nph-aws2_min)에서 울산(152) 지점의 기온 · 풍향/풍속(10분 평균).
+ * 관제 홈 상단에 쓴다. 너무 자주 부르지 않게 10분 동안 같은 답을 쓴다. 로컬은 scripts/toss-server.cjs 의 /weather/now 가 같은 일을 한다(응답 모양 같음).
+ */
+const KMA_AWS_STN = 152;
+async function weatherNow(request, env, ctx) {
+  const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=UTF-8', ...extra } });
+  if (!env.KMA_AUTH_KEY) return json({ code: 'KMA_NOT_CONFIGURED', message: 'KMA_AUTH_KEY 가 없습니다' }, 501);
+  const cacheKey = new Request(new URL('/api/weather/now', request.url).toString());
+  const hit = await caches.default.match(cacheKey);
+  if (hit) return hit;
+  let row;
+  try {
+    const r = await fetch(`https://apihub.kma.go.kr/api/typ01/cgi-bin/url/nph-aws2_min?tm2=&stn=${KMA_AWS_STN}&disp=3&help=0&authKey=` + encodeURIComponent(env.KMA_AUTH_KEY));
+    if (!r.ok) return json({ code: 'KMA_ERROR', message: '기상청 응답 ' + r.status }, 502);
+    row = ((await r.json()).data || [])[0];
+  } catch (e) {
+    return json({ code: 'KMA_UNREACHABLE', message: '기상청에 연결하지 못했습니다' }, 502);
+  }
+  if (!row) return json({ code: 'KMA_EMPTY', message: '기상청 응답에 관측값이 없습니다' }, 502);
+  const v = (x) => (typeof x === 'number' && x > -50 ? x : null);
+  const tm = String(row.YYMMDDHHMI);
+  const res = json(
+    {
+      observedAt: `${tm.slice(0, 4)}-${tm.slice(4, 6)}-${tm.slice(6, 8)}T${tm.slice(8, 10)}:${tm.slice(10, 12)}:00`,
+      station: row.STN,
+      tempC: v(row.TA),
+      windDeg: v(row.WD10),
+      windMs: v(row.WS10),
+    },
+    200,
+    { 'Cache-Control': 'public, max-age=600' },
+  );
+  ctx.waitUntil(caches.default.put(cacheKey, res.clone()));
+  return res;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/api/weather/warnings') return weatherWarnings(request, env, ctx);
+    if (url.pathname === '/api/weather/now') return weatherNow(request, env, ctx);
     if (url.pathname.endsWith('.txt') && request.headers.get('sec-fetch-dest') === 'document') {
       // /a/b.txt → /a/b , /index.txt → / , /a/index.txt → /a
       const page = url.pathname.replace(/\/index\.txt$/, '/').replace(/\.txt$/, '') || '/';

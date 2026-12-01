@@ -17,3 +17,10 @@ export const ENERGY_SETTINGS_SEED: Record<string, string> = {
   KEPCO_UNIT_PRICE: '152.3', // ₩/kWh — 한전 산업용 단가. 자가소비 절감액 = 발전량 × 이 값
   PPA_UNIT_PRICE: '138.0', // ₩/kWh — 온사이트 PPA 계약 단가. PPA 요금 = 발전량 × 이 값
 };
+
+/**
+ * 태양광 설치 단가(원/kW) — 무료진단의 기본값과 전력거래 계약 시드가 같은 값을 쓴다(2026-12-01 사용자: 무료진단에서 본 숫자와 계약 조건이 다르면 설명하기 어렵다).
+ * 135만 원 — 원본 시뮬레이터의 기본값. 2026-10-12 에 무료진단만 150만 원('보수적으로 높게 잡은 임의 값')으로 올려 두어 계약 샘플과 어긋났었다.
+ * PPA 단가의 기본값은 위 표의 PPA_UNIT_PRICE(138원/kWh) 하나다.
+ */
+export const INSTALL_UNIT_PRICE = 1_350_000;

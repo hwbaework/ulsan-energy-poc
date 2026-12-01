@@ -126,6 +126,31 @@ async function kmaWarnings() {
   return { status: 200, data };
 }
 
+/* ── 지금 날씨(기상청 API허브 방재기상관측 AWS 매분자료 nph-aws2_min) — 관제 홈 상단의 기온 · 풍향/풍속 ──
+ *  2026-12-01 실제 응답으로 확인: disp=3 이면 JSON { data: [{ YYMMDDHHMI, STN, WD10, WS10, TA, … }] }, tm2 를 비우면 지금 시각, 관측이 없으면 -50 아래 값.
+ *  너무 자주 부르지 않는다 — 10분 동안 같은 답을 쓴다(화면을 몇 명이 열어도 기상청 호출은 10분에 한 번). 지점은 울산(152).
+ *  산단에 더 가까운 지점으로 바꾸려면 KMA_AWS_STN 만 고친다(worker/index.js 도 같이). */
+const KMA_AWS_STN = 152;
+let kmaNowCache = { at: 0, data: null };
+async function kmaNow() {
+  if (kmaNowCache.data && Date.now() - kmaNowCache.at < 10 * 60_000) return { status: 200, data: kmaNowCache.data };
+  const r = await fetch(`https://apihub.kma.go.kr/api/typ01/cgi-bin/url/nph-aws2_min?tm2=&stn=${KMA_AWS_STN}&disp=3&help=0&authKey=` + encodeURIComponent(KMA_KEY));
+  if (!r.ok) return { status: 502, data: { code: 'KMA_ERROR', message: '기상청 응답 ' + r.status } };
+  const row = ((await r.json()).data || [])[0];
+  if (!row) return { status: 502, data: { code: 'KMA_EMPTY', message: '기상청 응답에 관측값이 없습니다' } };
+  const v = (x) => (typeof x === 'number' && x > -50 ? x : null);
+  const tm = String(row.YYMMDDHHMI);
+  const data = {
+    observedAt: `${tm.slice(0, 4)}-${tm.slice(4, 6)}-${tm.slice(6, 8)}T${tm.slice(8, 10)}:${tm.slice(10, 12)}:00`,
+    station: row.STN,
+    tempC: v(row.TA),
+    windDeg: v(row.WD10),
+    windMs: v(row.WS10),
+  };
+  kmaNowCache = { at: Date.now(), data };
+  return { status: 200, data };
+}
+
 /** 로컬 화면만 허용 — localhost · 127.0.0.1 의 아무 포트 */
 const allowed = (origin) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || '');
 
@@ -181,25 +206,28 @@ const server = http.createServer(async (req, res) => {
       } else if (req.url === '/weather/warnings') {
         // 울산 기상특보 현황 — 키가 없으면 501(화면은 특보 알림을 만들지 않는다)
         out = KMA_KEY ? await kmaWarnings() : { status: 501, data: { code: 'KMA_NOT_CONFIGURED', message: '.env.local 에 KMA_AUTH_KEY 가 없습니다' } };
+      } else if (req.url === '/weather/now') {
+        // 지금 날씨(기온 · 풍향/풍속) — 키가 없으면 501(화면은 '-' 로 둔다)
+        out = KMA_KEY ? await kmaNow() : { status: 501, data: { code: 'KMA_NOT_CONFIGURED', message: '.env.local 에 KMA_AUTH_KEY 가 없습니다' } };
       } else {
         return res.writeHead(404).end();
       }
     } catch (e) {
       out =
-        req.url === '/weather/warnings'
+        req.url === '/weather/warnings' || req.url === '/weather/now'
           ? { status: 502, data: { code: 'KMA_UNREACHABLE', message: '기상청에 연결하지 못했습니다: ' + e.message } }
           : req.url === '/account/holder'
           ? { status: e.status || 502, data: { code: e.code || 'USEB_UNREACHABLE', message: e.code ? `유스비 토큰 발급 실패: ${e.message}` : `유스비에 연결하지 못했습니다: ${e.message}` } }
           : { status: 502, data: { message: `토스페이먼츠에 연결하지 못했습니다: ${e.message}` } };
     }
     // 계좌번호 · 예금주는 로그에 남기지 않는다
-    console.log(`[${req.url === '/weather/warnings' ? 'kma' : req.url === '/account/holder' ? 'useb' : 'toss'}] ${req.url} → ${out.status}${out.data.code ? ` ${out.data.code}` : ''}`);
+    console.log(`[${req.url.startsWith('/weather/') ? 'kma' : req.url === '/account/holder' ? 'useb' : 'toss'}] ${req.url} → ${out.status}${out.data.code ? ` ${out.data.code}` : ''}`);
     res.writeHead(out.status, { 'Content-Type': 'application/json' }).end(JSON.stringify(out.data));
   });
 });
 
 server.listen(PORT, () => {
   console.log(`[toss] 로컬 결제 서버 http://localhost:${PORT} (${SECRET ? `시크릿 키 ${SECRET.slice(0, 8)}…` : '토스 시크릿 키 없음 — 결제는 꺼짐'})`);
-  console.log(KMA_KEY ? '[kma] 기상특보 켜짐 (/weather/warnings, 울산동부 · 울산서부)' : '[kma] 기상특보 꺼짐 — .env.local 에 KMA_AUTH_KEY 를 넣으면 켜집니다(없으면 특보 알림 없음)');
+  console.log(KMA_KEY ? '[kma] 기상특보 켜짐 (/weather/warnings, 울산동부 · 울산서부) · 지금 날씨 켜짐 (/weather/now, 울산 152 · 10분마다)' : '[kma] 기상특보 꺼짐 — .env.local 에 KMA_AUTH_KEY 를 넣으면 켜집니다(없으면 특보 알림 없음)');
   console.log(usebReady() ? '[useb] 계좌실명조회 켜짐 (/account/holder)' : '[useb] 계좌실명조회 꺼짐 — .env.local 에 USEB_CLIENT_ID · USEB_CLIENT_SECRET 를 넣으면 켜집니다(없으면 화면은 데모 조회)');
 });

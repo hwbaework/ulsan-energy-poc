@@ -6,6 +6,7 @@
  */
 
 import { ELEC_FACTOR } from '@/lib/constants/emission-factor';
+import { ENERGY_SETTINGS_SEED, INSTALL_UNIT_PRICE } from '@/data/energy-settings';
 
 /* ── 기상·요금 데이터 (원본 하드코딩) ── */
 // 기상청 울산관측소 기후평년값(1991~2020) 월합계 일조시간 [h] — 월별 배분 비중
@@ -43,10 +44,16 @@ export interface TariffAdj {
 }
 const DEFAULT_ADJ: TariffAdj = { climate: CLIMATE_CHG, fuel: FUEL_ADJ };
 export const adjOf = (i: { climateChg?: number; fuelAdj?: number }): TariffAdj => ({ climate: i.climateChg ?? CLIMATE_CHG, fuel: i.fuelAdj ?? FUEL_ADJ });
-const FUND = 0.037;
+/** 전력산업기반기금 부담금 — 전기요금의 1천분의 27(2.7%). 전기사업법 시행령 제36조(2024-06-04 개정, 2026-12-01 국가법령정보센터 현행 조문으로 확인).
+ *  3.7%(~2024-06) → 3.2%(2024-07 ~ 2025-06) → 2.7%(2025-07 ~). 전에는 옛 값 3.7% 가 그대로 있었다. 요율이 바뀌면 이 값을 고친다 */
+const FUND = 0.027;
+/** 화면 · 검토서에 적는 요율 글자 — '2.7%'. 숫자를 글자로 따로 적지 않게 여기서 만든다 */
+export const FUND_LABEL = `${Math.round(FUND * 1000) / 10}%`;
 // 자가소비 사업비 기본값 — 원본 시뮬레이터 기본값(입력에서 바꿀 수 있음)
-/** 설치단가 기본값 — 실제 단가는 설치 업체 견적으로 정해지므로 모른다. 평균 추정치를 보수적으로(높게) 잡은 임의 값(2026-10-12) */
-export const SELF_CAPEX_UNIT = 1_500_000;
+/** 설치단가 기본값 — 전력거래 계약 샘플과 같은 값(data/energy-settings INSTALL_UNIT_PRICE). 실제 단가는 설치 업체 견적으로 정해진다 */
+export const SELF_CAPEX_UNIT = INSTALL_UNIT_PRICE;
+/** PPA 단가 기본값 — 에너지 설정의 PPA 계약 단가와 같은 값. 무료진단 화면은 에너지 설정에서 고친 값이 있으면 그 값으로 채운다 */
+export const PPA_PRICE_DEFAULT = Number(ENERGY_SETTINGS_SEED.PPA_UNIT_PRICE);
 /** 추가 시공비 — 현장에서 따로 본다(2026-10-12). 무료진단엔 넣지 않아 0 */
 export const SELF_EXTRA_COST = 0;
 export const SELF_OM = 1.0; // %/년, 총사업비 대비
@@ -242,9 +249,9 @@ export function defaultSimInput(site = '', address = ''): SimInput {
       b1: 20,
       b2: 20,
       segs: [
-        { linked: false, price: 150 },
-        { linked: false, price: 150 },
-        { linked: false, price: 150 },
+        { linked: false, price: PPA_PRICE_DEFAULT },
+        { linked: false, price: PPA_PRICE_DEFAULT },
+        { linked: false, price: PPA_PRICE_DEFAULT },
       ],
       ppaEsc: 0,
     },
@@ -467,7 +474,7 @@ export function hiddenDefaultsOf(i: SimInput): [string, string, string][] {
   const adj = adjOf(i);
   const common: [string, string, string][] = [
     ['기후환경요금 · 연료비조정요금', `${adj.climate} · ${adj.fuel} 원/kWh`, '관리 › 에너지 설정'],
-    ['전력산업기반기금', `${Math.round(FUND * 1000) / 10}%`, '고정'],
+    ['전력산업기반기금', FUND_LABEL, '고정'],
     ['태양광 시간대 비중', `여름 · 봄가을 ${share(0)} / 겨울 ${share(2)}`, '관리 › 에너지 설정 요금표'],
     ['월별 발전 배분', '월별 일조시간 표로 1년 발전량을 달마다 나눔', '고정 (원본 시뮬레이터)'],
     ['전기 사용량', '발전량 전부를 기업이 직접 쓴다고 봄(사용량 입력 없음)', '고정'],

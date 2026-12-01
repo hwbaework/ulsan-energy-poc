@@ -17,7 +17,7 @@ import { useTradingPocStore } from '@/stores/useTradingPocStore';
 import type { PlantContractKind } from '@/types/monitoring';
 import { offAt, weekdayOf, WEEKDAY } from '@/lib/op-calendar';
 
-export const DM_SEED_VERSION = 19; // 19 — 2026-11-30 발전 정보는 통합관제 발전량(lib/generation)에서. 18 — 18 — 2026-11-30 용인금속 304 kW. 17 — 17 — 판매 중지 예약 기업을 태성산업에서 용인금속으로(2026-11-16 사용자). 16 — 판매 중지 · 이용 취소는 금월 말일까지(태성산업 판매 중지 예약, 한길 이용 취소 예약). 15 — 한일튜브 자가소비 · PPA 데이터 따로(설비 · 인버터가 따로), PPA 는 운전 칸
+export const DM_SEED_VERSION = 20; // 20 — 2026-12-01 용인금속 304.64 kW. 19 — 2026-11-30 발전 정보는 통합관제 발전량(lib/generation)에서. 18 — 18 — 2026-11-30 용인금속 304 kW. 17 — 17 — 판매 중지 예약 기업을 태성산업에서 용인금속으로(2026-11-16 사용자). 16 — 판매 중지 · 이용 취소는 금월 말일까지(태성산업 판매 중지 예약, 한길 이용 취소 예약). 15 — 한일튜브 자가소비 · PPA 데이터 따로(설비 · 인버터가 따로), PPA 는 운전 칸
 
 export const DATA_KINDS = ['태양광 발전량'] as const;
 export type DataKind = (typeof DATA_KINDS)[number];

@@ -41,6 +41,8 @@ function contractRowsOf(plant: MonitoringPlant): ContractRow[] {
 import { cn } from '@/lib/utils';
 import type { MonitoringPlant, EnergySource, PlantStatus } from '@/types/monitoring';
 import { SOURCE, SOURCE_ORDER } from '@/lib/design';
+import { sunTimes } from '@/lib/sun-times';
+import { useWeatherNow, windDirName } from '@/lib/weather-now';
 import { Zap, ChevronRight, Wifi, WifiOff, Radio, Thermometer, Wind, Sunrise, Sunset, Eye, EyeOff } from 'lucide-react';
 import { useMonitoringPlants } from '@/hooks/monitoring/useMonitoring';
 import { useMyPlantMatcher, filterPlantsByOwnership } from '@/hooks/monitoring/useMyPlantFilter';
@@ -145,6 +147,11 @@ function StatusHud({ plants }: { plants: MonitoringPlant[] }) {
   }));
   const capTotal = caps.reduce((sum, c) => sum + c.kw, 0);
   const kwText = (v: number) => `${v.toLocaleString('ko-KR', { maximumFractionDigits: 2 })} kW`;
+  // 일출 · 일몰 — 금일 · 울산미포 좌표로 계산한 값(lib/sun-times). 전에는 '06시 09분 / 18시 29분'이 고정으로 적혀 있었다
+  const sun = sunTimes(new Date());
+  // 기온 · 풍향/풍속 — 기상청 방재기상관측(AWS) 울산 지점의 지금 값(lib/weather-now, 10분마다). 못 받았으면 '-'
+  const weather = useWeatherNow();
+  const sunText = (t?: string) => (t ? `${t.slice(0, 2)}시 ${t.slice(3)}분` : '-');
 
   return (
     <div className="w-full">
@@ -199,7 +206,7 @@ function StatusHud({ plants }: { plants: MonitoringPlant[] }) {
               <Thermometer size={16} className="text-sky-400" />
               <span className="text-sm text-slate-300">기온</span>
             </div>
-            <span className="text-sm font-bold text-white tabular-nums">25.4°C</span>
+            <span className="text-sm font-bold text-white tabular-nums">{weather?.tempC != null ? `${weather.tempC.toFixed(1)}°C` : '-'}</span>
           </div>
 
           <div className="w-px h-11 bg-white/10" />
@@ -210,7 +217,9 @@ function StatusHud({ plants }: { plants: MonitoringPlant[] }) {
               <Wind size={16} className="text-slate-300" />
               <span className="text-sm text-slate-300">풍향/풍속</span>
             </div>
-            <span className="text-sm font-bold text-white tabular-nums">남남동 3.1m/s</span>
+            <span className="text-sm font-bold text-white tabular-nums">
+              {weather?.windDeg != null && weather.windMs != null ? `${windDirName(weather.windDeg)} ${weather.windMs.toFixed(1)}m/s` : '-'}
+            </span>
           </div>
 
           <div className="w-px h-11 bg-white/10" />
@@ -221,7 +230,7 @@ function StatusHud({ plants }: { plants: MonitoringPlant[] }) {
               <Sunrise size={16} className="text-amber-400" />
               <span className="text-sm text-slate-300">일출</span>
             </div>
-            <span className="text-sm font-bold text-white tabular-nums">06시 09분</span>
+            <span className="text-sm font-bold text-white tabular-nums">{sunText(sun?.sunrise)}</span>
           </div>
 
           <div className="w-px h-11 bg-white/10" />
@@ -232,7 +241,7 @@ function StatusHud({ plants }: { plants: MonitoringPlant[] }) {
               <Sunset size={16} className="text-orange-400" />
               <span className="text-sm text-slate-300">일몰</span>
             </div>
-            <span className="text-sm font-bold text-white tabular-nums">18시 29분</span>
+            <span className="text-sm font-bold text-white tabular-nums">{sunText(sun?.sunset)}</span>
           </div>
         </div>
       </div>

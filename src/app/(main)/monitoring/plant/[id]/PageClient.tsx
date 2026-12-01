@@ -18,6 +18,7 @@ import { PpaOpInfo } from '@/components/features/monitoring/PpaSchedule';
 import { FuelCellDetail, OrcDetail } from '@/components/features/monitoring/HeatPlantPanels';
 import { EvChargerDetail } from '@/components/features/monitoring/EvChargerPanels';
 import { useHydrateTradingPoc, useTradingPocStore } from '@/stores/useTradingPocStore';
+import { unitDay } from '@/lib/generation';
 
 
 /** 발전소 상세에 쓰는 값 — 화면은 하나다(표의 발전소 · 새 계약 발전소 모두 같은 구성). 표에 없는 발전소용 옛 화면은 지웠다(2026-12-01) */
@@ -110,6 +111,19 @@ export default function PlantDetailPage() {
   // PPA 계약 기업 — 인버터 원격 운전(쉬는 날 자동 OFF)
   useHydrateTradingPoc();
   const ppaCompanyId = useTradingPocStore((s) => s.contracts.find((c) => c.kind === 'ONSITE' && c.status === 'ACTIVE' && c.plantId === numId)?.consumerCompanyId);
+  // PPA 금월 금액 — 그 계약의 단가 × 인버터가 꺼진 시간을 뺀 금월 발전량(청구서 · 대시보드와 같은 식, 2026-12-01)
+  const ppaContractPrice = useTradingPocStore((s) => s.contracts.find((c) => c.kind === 'ONSITE' && c.status === 'ACTIVE' && c.plantId === numId)?.unitPrice);
+  const ppaMonthKwhOf = (unitKw: number, todayOnly = false) => {
+    const hourNow = new Date().getHours();
+    let sum = 0;
+    const lastDay = Number(periodRange.today.slice(8, 10));
+    for (let d = todayOnly ? lastDay : 1; d <= lastDay; d++) {
+      const date = `${periodRange.today.slice(0, 8)}${String(d).padStart(2, '0')}`;
+      const day = unitDay(numId, unitKw, 'ONSITE', date);
+      sum += date === periodRange.today ? day.hourly.reduce((a, v, h) => (h <= hourNow ? a + v : a), 0) : day.kwh;
+    }
+    return Math.round(sum);
+  };
 
   const historyRange = useMemo(() => {
     const now = new Date();
@@ -213,12 +227,13 @@ export default function PlantDetailPage() {
             const share = c.capacityKw / total;
             const meta = c.kind ? CONTRACT_KIND[c.kind] : undefined;
             const output = Math.round(plant.currentOutput * share);
-            const energy = Math.round(plant.todayGeneration * share);
+            // PPA 는 금일 발전량도 꺼진 시간을 뺀 값 — 금월 발전량 · 금월 금액과 같은 식이어야 금일이 금월보다 커지지 않는다
+            const energy = c.kind === 'ONSITE' ? ppaMonthKwhOf(c.capacityKw, true) : Math.round(plant.todayGeneration * share);
             const cumulative = Math.round(((apiPlant as any)?.totalEnergy ?? 0) * share);
-            const month = Math.round(monthEnergy * share);
+            const month = c.kind === 'ONSITE' ? ppaMonthKwhOf(c.capacityKw) : Math.round(monthEnergy * share);
             const year = Math.round(yearEnergy * share);
             // onsite — 금월 발전량 × 계약 단가 = SPC 에 납부하는 금액
-            const ppaPrice = unitPriceOf(CONTRACT_KIND.ONSITE.priceKey);
+            const ppaPrice = ppaContractPrice || unitPriceOf(CONTRACT_KIND.ONSITE.priceKey);
             const payment = Math.round(month * ppaPrice);
             const isOnsite = c.kind === 'ONSITE';
             return (

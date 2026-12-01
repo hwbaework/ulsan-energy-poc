@@ -53,13 +53,33 @@ export function plantHourlyKw(capacityKw: number, plantId: number, dateStr: stri
   const dayIdx = dayIndexOf(dateStr);
   // 일별 기상 계수 — 계절(월) × 그 해 날씨(장마 길이 등) × 그날 날씨(맑음·흐림·비). 해마다 달라야 발전량 비교가 의미 있다
   const dayFactor = weatherFactor(dateStr, dayIdx, plantId);
-  return Array.from({ length: 24 }, (_, h) => {
+  const hours = Array.from({ length: 24 }, (_, h) => {
     const sun = Math.max(0, Math.sin(((h - 6) / 12) * Math.PI));
     // 시간대 구름 감쇠(0.7~1.0) + 오후 약간 저하
     const cloud = 0.85 + Math.sin((dayIdx * 7 + h) / 1.3) * 0.15;
     return Math.round(capacityKw * 0.85 * sun * dayFactor * cloud);
   });
+  // 발전 시작 전은 값이 없다 — 화면에서 새로 승인된 계약의 발전소는 승인된 때부터(아래 plantStartOf)
+  const since = plantStartOf(plantId);
+  if (!since) return hours;
+  const sinceDate = since.slice(0, 10);
+  if (dateStr < sinceDate) return hours.map(() => 0);
+  if (dateStr > sinceDate) return hours;
+  const h0 = Number(since.slice(11, 13)) || 0;
+  return hours.map((v, h) => (h < h0 ? 0 : v));
 }
+
+/**
+ * 발전소의 발전 시작 시각 — 화면에서 새로 승인된 계약으로 생긴 발전소(90001~)는 승인(양측 서명)된 때부터 값이 있다.
+ * 전에는 오늘 계약한 기업에도 전년 발전량 · 금년 누적 감축량 · 지난 24시간 추이가 나왔다(2026-12-01 사용자).
+ * 시드 발전소는 정해 둔 시작 시각이 없어 전 기간 값이 있다.
+ * 저장소(stores/useTradingPocStore)가 등록한다 — 저장소가 이 파일을 가져다 써서, 여기서 저장소를 부르면 서로 물린다.
+ */
+let plantStarts: () => Record<number, string> = () => ({});
+export function registerPlantStarts(fn: () => Record<number, string>) {
+  plantStarts = fn;
+}
+export const plantStartOf = (plantId: number): string | undefined => plantStarts()[plantId];
 
 /* ── 계약 설비(자가소비 / PPA) 하나의 발전량 — 발전소 발전량을 계약 용량 비율로 나눈 값 ── */
 
@@ -95,7 +115,7 @@ const dayCache = new Map<string, UnitDay>();
  * PPA 는 인버터가 꺼진 시간(쉬는 날 종일 · 운전 시간 밖)이 0.
  */
 export function unitDay(plantId: number, unitKw: number, kind: PlantContractKind, date: string): UnitDay {
-  const key = `${plantId}|${unitKw}|${kind}|${date}`;
+  const key = `${plantId}|${unitKw}|${kind}|${date}|${plantStartOf(plantId) ?? ''}`;
   const hit = dayCache.get(key);
   if (hit) return hit;
   const total = plantCapacityKw(plantId) || unitKw;
@@ -125,7 +145,7 @@ export function unitMonthDays(plantId: number, unitKw: number, kind: PlantContra
 const monthCache = new Map<string, number>();
 /** 계약 설비 하나의 그 달 발전량(kWh) = 날마다 합. 청구서 사용량 · 데이터 마켓 월별 · 온실가스 감축량이 모두 이 값 */
 export function unitMonthKwh(plantId: number, unitKw: number, kind: PlantContractKind, month: string): number {
-  const key = `${plantId}|${unitKw}|${kind}|${month}`;
+  const key = `${plantId}|${unitKw}|${kind}|${month}|${plantStartOf(plantId) ?? ''}`;
   const hit = monthCache.get(key);
   if (hit !== undefined) return hit;
   const kwh = unitMonthDays(plantId, unitKw, kind, month).reduce((a, d) => a + d.kwh, 0);
