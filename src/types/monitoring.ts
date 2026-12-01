@@ -5,7 +5,8 @@ export type AnomalyActionStatus =
   | 'IN_PROGRESS'
   | 'RESOLVED'
   | 'FALSE_ALARM';
-export type EnergySource = 'SOLAR' | 'ORC' | 'FUEL_CELL';
+/** 통합관제 설비 종류 — 발전원 셋(태양광 · ORC · 연료전지) + EV 충전설비(발전원이 아니라 충전 설비, lib/ev-chargers) */
+export type EnergySource = 'SOLAR' | 'ORC' | 'FUEL_CELL' | 'EV_CHARGER';
 /** 계약 유형 — 울산 에자자는 자가소비·온사이트 PPA 두 가지만 운영 */
 export type PlantContractKind = 'SELF_CONSUMPTION' | 'ONSITE';
 /** 계약 하나의 몫 — 유형 + 계약 용량 kW */

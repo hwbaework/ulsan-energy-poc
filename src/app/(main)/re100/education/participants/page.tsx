@@ -53,7 +53,7 @@ export default function EducationParticipantsPage() {
 
   return (
     <div className="space-y-6">
-      <Breadcrumb items={[{ label: 'RE100', path: '/re100' }, { label: 'RE100 교육', path: '/re100/education' }, { label: '참여 현황' }]} />
+      <Breadcrumb items={[{ label: 'RE100', path: '/consulting' }, { label: 'RE100 교육', path: '/re100/education' }, { label: '참여 현황' }]} />
       <h1 className="text-2xl font-bold text-white">참여 현황</h1>
 
       <StatsGrid columns={2}>

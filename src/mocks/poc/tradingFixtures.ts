@@ -14,7 +14,7 @@ function scopedContracts(): Contract[] {
   const user = useAuthStore.getState().user;
   const persona = getPersona(user);
   const all = useTradingPocStore.getState().contracts;
-  if (persona === 'admin' || persona === 'spc') return all;
+  if (persona === 'admin') return all;
   const id = user?.companyId ?? 0;
   return all.filter((c) => c.generatorCompanyId === id || c.consumerCompanyId === id);
 }

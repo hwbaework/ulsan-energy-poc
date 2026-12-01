@@ -1,5 +1,5 @@
 import type { MockCompany, MockUser } from '@/mocks/poc/adminFixtures';
-import { JOINED_ONLY_COMPANY, PENDING_SIGNUP_COMPANY, demoCompany } from './companies';
+import { FACILITY_COMPANIES, JOINED_ONLY_COMPANY, PENDING_SIGNUP_COMPANY, demoCompany } from './companies';
 
 /**
  * 기업 · 회원 시드 — 관리 › 기업 관리 · 회원 관리에 보이는 목록.
@@ -32,6 +32,25 @@ export const COMPANY_SEED: MockCompany[] = [
   { id: PENDING_SIGNUP_COMPANY.id, name: PENDING_SIGNUP_COMPANY.name, businessNumber: '610-81-10010', representativeName: PENDING_SIGNUP_COMPANY.manager, bizType: '제조업', bizCategory: '정밀 기계 부품', address: PENDING_SIGNUP_COMPANY.address, phone: '052-110-1010', email: PENDING_SIGNUP_COMPANY.email, status: 'PENDING', businessTypes: ['전기사용자'], employeeCount: 22, createdAt: daysAgo(1), updatedAt: daysAgo(1) },
   // PPA 계약만 있는 기업 — 거래 계약 CT-2026-0016(CO.MIPO)과 같은 번호(데모 기업, 2026-11-24 사용자)
   { id: 9, name: demoCompany(9).name, businessNumber: '610-81-90009', representativeName: '오세진', bizType: '제조업', bizCategory: '금속 가공', address: demoCompany(9).address, phone: '052-900-9000', email: 'info@mipotech.co.kr', status: 'ACTIVE', businessTypes: ['발전사업자'], employeeCount: 48, createdAt: daysAgo(170), updatedAt: daysAgo(6) },
+  // 설비만 있는 기업 — 연료전지 · ORC · EV 충전설비(data/companies FACILITY_COMPANIES). 사업자등록번호 · 대표자 · 연락처는 데모 값
+  ...FACILITY_COMPANIES.map(
+    (f, i): MockCompany => ({
+      id: f.id,
+      name: f.name,
+      businessNumber: `610-81-${f.id}0${f.id}`,
+      representativeName: f.manager,
+      bizType: f.what === 'EV 충전설비' ? '서비스업' : '전기업',
+      bizCategory: f.what === 'EV 충전설비' ? '전기차 충전' : `${f.what} 발전`,
+      address: f.address,
+      phone: `052-${f.id}0-${f.id}00`,
+      email: f.email,
+      status: 'ACTIVE',
+      businessTypes: f.what === 'EV 충전설비' ? [] : ['발전사업자'],
+      employeeCount: [120, 18, 64][i] ?? 10,
+      createdAt: daysAgo(150 - i * 10),
+      updatedAt: daysAgo(12 - i),
+    }),
+  ),
 ];
 
 /* ── 회원 ── */
@@ -56,4 +75,24 @@ export const USER_SEED: MockUser[] = [
   // 기업 회원 — 계약 유형마다 한 명씩(기업 관리자와 무엇이 다른지: 사업자등록증 보기 · 운전 일정 · 결제 수단 · 정산 계좌 수정). 한길 최한길 · 한일튜브 김한일은 위에
   { id: 12, email: 'jung@mipotech.co.kr', name: '정하윤', phone: '010-9000-0012', status: 'ACTIVE', companyId: 9, companyName: demoCompany(9).name, roles: ['COMPANY'], isActive: true, department: '설비팀', position: '사원', accountType: 'COMPANY_MEMBER', lastLoginAt: daysAgo(3), createdAt: daysAgo(40), updatedAt: daysAgo(3) },
   { id: 13, email: 'yoon@yeocheontech.co.kr', name: '윤서아', phone: '010-8000-0013', status: 'ACTIVE', companyId: JOINED_ONLY_COMPANY.id, companyName: JOINED_ONLY_COMPANY.name, roles: ['COMPANY'], isActive: true, department: '관리부', position: '사원', accountType: 'COMPANY_MEMBER', lastLoginAt: daysAgo(2), createdAt: daysAgo(2), updatedAt: daysAgo(2) },
+  // 설비만 있는 기업의 기업 관리자 — 연료전지 · ORC · EV 충전설비
+  ...FACILITY_COMPANIES.map(
+    (f, i): MockUser => ({
+      id: 14 + i,
+      email: f.email,
+      name: f.manager,
+      phone: `010-${f.id}00-00${14 + i}`,
+      status: 'ACTIVE',
+      companyId: f.id,
+      companyName: f.name,
+      roles: ['COMPANY'],
+      isActive: true,
+      department: '설비팀',
+      position: '과장',
+      accountType: 'COMPANY_ADMIN',
+      lastLoginAt: daysAgo(1 + i),
+      createdAt: daysAgo(150 - i * 10),
+      updatedAt: daysAgo(3 + i),
+    }),
+  ),
 ];

@@ -19,7 +19,7 @@ export function useTradingRole() {
   useHydrateTradingPoc();
   const user = useAuthStore((s) => s.user);
   const persona = getPersona(user);
-  const isAdmin = persona === 'admin' || persona === 'spc';
+  const isAdmin = persona === 'admin';
   const companyId = isAdmin ? CO.SPC.id : (user?.companyId ?? 0);
   const companyName = isAdmin ? CO.SPC.name : (user?.companyName ?? '');
   const party = isAdmin

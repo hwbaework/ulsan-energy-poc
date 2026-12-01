@@ -7,7 +7,7 @@ import { demoStorage } from '@/lib/ssr-storage';
 import { NOTIFICATION_CATALOG, notifPathOf, notifResolveNameOf, type NotifAccount } from '@/lib/notification-catalog';
 import { getPersona } from '@/lib/persona';
 import { LASEE_PLANTS } from '@/constants/plant-mapping';
-import { DEMO_COMPANIES, JOINED_ONLY_COMPANY, KW, PENDING_SIGNUP_COMPANY, demoCapacityKw, demoCompany } from '@/data/companies';
+import { DEMO_COMPANIES, FACILITY_COMPANIES, JOINED_ONLY_COMPANY, KW, PENDING_SIGNUP_COMPANY, demoCapacityKw, demoCompany } from '@/data/companies';
 import { DX_SENSORS } from '@/lib/dx';
 import { ENERGY_SETTINGS_SEED } from '@/data/energy-settings';
 import { isDocMode } from '@/lib/demo-mode';
@@ -34,7 +34,7 @@ const NOW = '2026-09-15T10:00:00';
 const SOLAR_STATUS: Record<number, LaseeMonitoringPlant['status']> = { 17513: 'ANOMALY' };
 const PLANT_SPECS: Record<
   number,
-  { type: 'SOLAR' | 'ORC' | 'FUEL_CELL'; capacity: number; status: LaseeMonitoringPlant['status']; contract?: PlantContractKind; contracts?: PlantContractKind[]; split?: { kind: PlantContractKind; capacityKw: number }[] }
+  { type: 'SOLAR' | 'ORC' | 'FUEL_CELL' | 'EV_CHARGER'; capacity: number; status: LaseeMonitoringPlant['status']; contract?: PlantContractKind; contracts?: PlantContractKind[]; split?: { kind: PlantContractKind; capacityKw: number }[] }
 > = {
   // 태양광 6개소 — 용량 · 계약 유형은 기업 기준표(data/companies)에서. 자가소비와 PPA 가 모두 있으면(한일튜브) 계약별로 나눈다
   ...Object.fromEntries(
@@ -55,6 +55,7 @@ const PLANT_SPECS: Record<
   ),
   17601: { type: 'FUEL_CELL', capacity: FC_CAPACITY_KW, status: 'NORMAL' }, // 연료전지 — 계약 유형 없음 · 39.6MW(사업계획서)
   17602: { type: 'ORC', capacity: ORC_CAPACITY_KW, status: 'NORMAL' }, // ORC — 계약 유형 없음 · 180kW × 12대(사업계획서 p.45, 수령 태그 ORC#1~#12)
+  17603: { type: 'EV_CHARGER', capacity: 0, status: 'NORMAL' }, // EV 충전설비 6대 — 한 대당 용량은 자료에 없어 넣지 않는다(lib/ev-chargers)
 };
 
 function inverter(n: number, capacity: number, ratio: number, dailyEnergy: number): LaseeMonitoringPlant['inverters'][number] {
@@ -78,6 +79,7 @@ const PLANT_ADDRESS: Record<number, string> = {
   ...Object.fromEntries(DEMO_COMPANIES.map((c) => [c.plantId, c.address])),
   17601: '울산 남구 상개동 427-5',
   17602: '울산 남구 사평로 119',
+  17603: '울산국가산단 통합안전관리센터',
 };
 
 /** 오늘(한국 시각) 0시부터 지금 시각까지 발전량 — 발전 이력과 같은 식 */
@@ -257,7 +259,10 @@ registerMock(/^\/power-stations\/by-company\/(\d+)$/, ({ match }) => {
   const ids = new Set<number>();
   const demo = DEMO_COMPANIES.find((x) => x.id === companyId);
   if (demo) ids.add(demo.plantId);
-  let name = demo?.name ?? '';
+  // 설비만 있는 기업(연료전지 · ORC · EV 충전설비) — 계약은 없고 자기 설비 하나
+  const facility = FACILITY_COMPANIES.find((x) => x.id === companyId);
+  if (facility) ids.add(facility.plantId);
+  let name = demo?.name ?? facility?.name ?? '';
   for (const ct of useTradingPocStore.getState().contracts) {
     if (ct.consumerCompanyId !== companyId || ct.status !== 'ACTIVE' || !ct.plantId) continue;
     ids.add(ct.plantId);
@@ -467,7 +472,7 @@ const GENERATOR_BILLING: Record<string, { message: string; link: string }> = {
 /** 지금 계정이 받는 알림 — 그 계정에 갈 화면이 있는 것만 */
 const myNotifications = () => {
   const persona = getPersona(useAuthStore.getState().user);
-  const account: NotifAccount = persona === 'admin' || persona === 'spc' ? 'admin' : persona === 'generator' ? 'generator' : 'consumer';
+  const account: NotifAccount = persona === 'admin' ? 'admin' : persona === 'generator' ? 'generator' : 'consumer';
   const roles = useAuthStore.getState().user?.roles ?? [];
   // 관리자 쪽은 메뉴 권한 기준 — 관리자 소속이어도 그 화면의 메뉴 권한이 없는 회원은 받지 않는다(2026-11-16 사용자)
   // 기업 계정은 자기 기업 건만 — 로그인한 계정의 기업으로 본다(전에는 한길 · 한일튜브로 고정이라 다른 기업 계정에 한길 알림이 뜨고 자기 알림은 오지 않았다, 2026-11-30)

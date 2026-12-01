@@ -3,23 +3,13 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { User } from '@/types';
 import { ssrSafeStorage } from '@/lib/ssr-storage';
 
-export type Persona =
-  | 'generator'
-  | 'consumer'
-  | 'consultant'
-  | 'admin'
-  | 'spc'
-  | 'operator'
-  | 'agency';
+/** 화면을 가르는 계정 종류 — 관리자 / 기업(자가소비 = consumer · PPA 보유 = generator). 컨설턴트 · SPC · 현장 운영자 · 용역사는 없다(옛 화면과 함께 지움, 2026-12-01) */
+export type Persona = 'generator' | 'consumer' | 'admin';
 
 export const PERSONA_LABELS: Record<Persona, string> = {
   generator: '발전사업자',
   consumer: '전기사용자',
-  consultant: '컨설턴트',
   admin: '관리자',
-  spc: '전기 공급사업자',
-  operator: '현장 운영자',
-  agency: '용역사',
 };
 
 const ROLE_TO_PERSONA: Record<string, Persona> = {
@@ -28,10 +18,6 @@ const ROLE_TO_PERSONA: Record<string, Persona> = {
   POWER_OPERATOR: 'generator',
   CONSUMER_MANAGER: 'consumer',
   COMPANY: 'consumer', // '기업' 역할 — 화면을 계약 유형으로 가르기 전까지는 전기사용자 화면이 기본(로그인 데모 계정은 위 두 코드를 그대로 쓴다)
-  CONSULTANT: 'consultant',
-  SPC_OPERATOR: 'spc',
-  FIELD_OPERATOR: 'operator',
-  AGENCY_ADMIN: 'agency',
 };
 
 interface PersonaOverrideState {
@@ -65,9 +51,5 @@ export function getPersona(user: User | null): Persona {
 export const PERSONA_HOME: Record<Persona, string> = {
   generator: '/dashboard',
   consumer: '/dashboard', // 통합관제 대시보드 — 발전사업자와 동일 화면
-  consultant: '/consultant',
   admin: '/dashboard', // 통합관제 대시보드 — 발전사업자와 동일 화면
-  spc: '/spc',
-  operator: '/monitoring/anomalies',
-  agency: '/consulting/projects',
 };

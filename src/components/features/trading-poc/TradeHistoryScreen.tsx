@@ -228,7 +228,7 @@ export function TradeHistoryDetailScreen() {
   return (
     <div className="space-y-6">
       <Breadcrumb
-        items={[{ label: 'RE100', path: '/re100' }, { label: '거래 이력', path: list }, { label: r?.no ?? '신청' }]}
+        items={[{ label: 'RE100', path: '/consulting' }, { label: '거래 이력', path: list }, { label: r?.no ?? '신청' }]}
       />
       {id != null && !r ? (
         <div className="rounded-2xl bg-[#0d1520] p-10 text-center text-sm text-slate-400 ring-1 ring-white/[0.06]">

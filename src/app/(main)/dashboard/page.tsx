@@ -1,27 +1,18 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useQueries } from '@tanstack/react-query';
-import { useOnboardingStore } from '@/stores';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { getPersona, usePersonaOverride } from '@/lib/persona';
 import { PpaOpInline, usePpaOffAt } from '@/components/features/monitoring/PpaSchedule';
 import { inOffWindow, opRuleOf } from '@/lib/op-calendar';
 import {
-  FileText,
-  Zap,
-  Sun,
   ChevronRight,
   ChevronLeft,
-  Monitor,
-  BarChart3,
-  TrendingUp,
-  Wallet,
   X,
   Plus,
 } from 'lucide-react';
-import { StatCard, StatsGrid, OnboardingModal, AssetRegistrationBanner } from '@/components/features';
+import { StatCard, StatsGrid } from '@/components/features';
 
 import { RmsAreaLineChart } from '@/components/ui/Chart';
 import { Select } from '@/components/ui/Select';
@@ -38,7 +29,6 @@ import type { PlantHistoryPoint } from '@/api/monitoring/monitoring';
 import { monitoringKeys } from '@/api/queryKeys';
 import { ELEC_FACTOR } from '@/lib/constants/emission-factor';
 
-// ── Mock Data ──
 
 
 // 시간/일/월 단위 토글 (lease/dashboard 패턴)
@@ -217,9 +207,6 @@ const fmtKwh = (v: number) =>
       : `${v.toLocaleString('ko-KR', { maximumFractionDigits: 1 })} kWh`;
 
 export default function DashboardPage() {
-  const router = useRouter();
-  const { isCompleted, complete, hydrate } = useOnboardingStore();
-  const onboarded = isCompleted('generator');
 
   const { data: energySettings } = useEnergySettings();
   const co2Factor = energySettings?.CO2_EMISSION_FACTOR
@@ -258,7 +245,7 @@ export default function DashboardPage() {
   const isAdmin = persona === 'admin';
   const isConsumer = persona === 'consumer';
 
-  const { hasPlants, isGenerator } = useMyPlantIds();
+  const { hasPlants } = useMyPlantIds();
   // 역할별 범위: 관리자=전체, 발전사업자·전기사용자=자사 계약 발전소
   const { plants: scopedPlants } = useScopedPlants();
   // 발전소별 칩·계열은 계약 단위 — 한일튜브(자가소비)·한일튜브(PPA). 이력은 발전소 것에 계약 몫(share)을 곱한다
@@ -595,89 +582,10 @@ export default function DashboardPage() {
     selectedCompany,
   ]);
 
-  useEffect(() => {
-    hydrate();
-  }, [hydrate]);
-
-  const completeOnboarding = () => complete('generator');
-
   return (
     <div className="space-y-6">
-      <OnboardingModal
-        open={!onboarded}
-        onComplete={completeOnboarding}
-        persona="generator"
-        welcomeIcon={Sun}
-        welcomeIconColor="text-amber-400"
-        welcomeIconBg="bg-amber-500/[0.10]"
-        welcomeTitle="발전사업자 포털에 오신 것을 환영합니다"
-        welcomeDescription="발전 자원 등록부터 PPA 거래, 수익 관리까지 한 곳에서."
-        steps={[
-          {
-            icon: Sun,
-            iconColor: 'text-amber-400',
-            iconBg: 'bg-amber-500/[0.10]',
-            title: '발전소 등록',
-            description: '태양광, 풍력 등 발전 자원을 등록하고 실시간 출력을 관리합니다.',
-            features: [
-              { icon: Zap, label: '자원 등록', desc: '발전소 정보 입력' },
-              { icon: Monitor, label: '실시간 모니터링', desc: '출력/상태 관제' },
-            ],
-          },
-          {
-            icon: Zap,
-            iconColor: 'text-blue-400',
-            iconBg: 'bg-blue-500/[0.10]',
-            title: 'PPA 계약 매칭',
-            description: '전기사용자의 계약 요청을 확인하고 거래를 진행합니다.',
-            features: [
-              { icon: FileText, label: '거래 요청', desc: '매칭 요청 확인' },
-              { icon: TrendingUp, label: '이행률 관리', desc: '계약 이행 현황' },
-            ],
-          },
-          {
-            icon: TrendingUp,
-            iconColor: 'text-emerald-400',
-            iconBg: 'bg-emerald-500/[0.10]',
-            title: '수익 관리',
-            description: '정산 내역과 수익을 분석하고, REC 신청을 관리합니다.',
-            features: [
-              { icon: Wallet, label: '수익 분석', desc: '월별 정산 추이' },
-              { icon: BarChart3, label: 'REC 관리', desc: 'REC 신청/현황' },
-            ],
-          },
-        ]}
-        ctaLabel="발전소 등록하기"
-        ctaIcon={Sun}
-        onCtaClick={() => {
-          completeOnboarding();
-          router.push('/generator/ppa/resources/register');
-        }}
-      />
-      {/* Asset Registration Banner */}
-      <AssetRegistrationBanner persona="generator" />
-
       {/* Breadcrumb — QA #0 */}
       <Breadcrumb items={[{ label: '통합관제', path: '/dashboard' }, { label: '대시보드' }]} />
-
-      {isGenerator && !hasPlants && (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/[0.10] ring-1 ring-amber-500/30 mb-4">
-            <Sun size={28} className="text-amber-400" />
-          </div>
-          <h2 className="text-lg font-bold text-white">등록된 발전소가 없습니다</h2>
-          <p className="mt-2 text-sm text-slate-400 max-w-sm">
-            자원 관리에서 발전소를 등록하면 실시간 출력, 발전량, 수익 현황을 확인할 수 있습니다.
-          </p>
-          <button
-            onClick={() => router.push('/generator/ppa/resources/register')}
-            className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-white hover:bg-primary/90 transition-colors"
-          >
-            <Sun size={16} />
-            자원 등록하기
-          </button>
-        </div>
-      )}
 
       {/* Header */}
       {hasPlants && (

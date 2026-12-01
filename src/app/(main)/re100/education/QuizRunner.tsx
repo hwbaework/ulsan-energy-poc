@@ -108,7 +108,7 @@ export function QuizRunner({ round, embedded = false }: { round: string; embedde
       <div className="mb-4">
         <Breadcrumb
           items={[
-            { label: 'RE100', path: '/re100' },
+            { label: 'RE100', path: '/consulting' },
             { label: 'RE100 교육', path: '/re100/education' },
             { label: '교육 자료', path: '/re100/education' },
             { label: quizTitle(round) },

@@ -88,3 +88,18 @@ export const KW = {
   GUNHO: demoCapacityKw(7),
   MIPO: demoCapacityKw(9),
 } as const;
+
+/**
+ * 설비만 있는 기업 — 태양광 계약(자가소비 · PPA) 없이 통합관제 설비를 가진 기업(2026-12-01 사용자: 연료전지 · ORC · EV 충전설비로 가입한 기업이 어떻게 보이는지).
+ * 기업명은 26년도 연차평가 발표자료 그대로 — 연료전지 = 롯데케미칼(p.25 구축 현황 표의 업체명. 수행기관은 롯데SK에너루트, p.12),
+ * ORC = 울산미포ORC발전(p.12 수행기관), EV 충전설비 = 울산테크노파크(p.12 수행기관, 설치 예정지는 통합안전관리센터 p.29).
+ * 계약이 없어 위 기준표(DEMO_COMPANIES)에는 넣지 않는다 — 전력거래 · 청구서 · 온실가스 감축량에는 나오지 않고, 통합관제에서 자기 설비만 본다.
+ * 담당자 이름 · 이메일은 데모 값이다(자료에 없다).
+ */
+export const FACILITY_COMPANIES = [
+  { id: 12, name: '롯데케미칼', address: '울산 남구 상개동 427-5', plantId: 17601, what: '연료전지', email: 'fuelcell@test.com', manager: '신재현' },
+  { id: 13, name: '울산미포ORC발전', address: '울산 남구 사평로 119', plantId: 17602, what: 'ORC', email: 'orc@test.com', manager: '유민호' },
+  { id: 14, name: '울산테크노파크', address: '울산국가산단 통합안전관리센터', plantId: 17603, what: 'EV 충전설비', email: 'ev@test.com', manager: '배지수' },
+] as const;
+/** 그 기업이 계약 없이 가진 설비 번호(없으면 undefined) */
+export const facilityPlantOf = (companyId: number | null | undefined) => FACILITY_COMPANIES.find((c) => c.id === companyId)?.plantId;

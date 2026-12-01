@@ -42,7 +42,7 @@ import {
 import { ToastContainer } from '@/components/ui/Toast';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useTradingPocStore } from '@/stores/useTradingPocStore';
-import { PRE_CONTRACT_HOME, PRE_CONTRACT_MENU, hasEverContracted, isPreContractPath } from '@/lib/pre-contract';
+import { FACILITY_ONLY_HOME, PRE_CONTRACT_HOME, PRE_CONTRACT_MENU, hasEverContracted, isFacilityOnly, isFacilityOnlyBlocked, isPreContractPath } from '@/lib/pre-contract';
 import { useMyAccount } from '@/hooks/org/useCompanyRole';
 import { canReadMenuPath } from '@/mocks/poc/adminFixtures';
 import { getPersona, usePersonaOverride, PERSONA_HOME, type Persona } from '@/lib/persona';
@@ -51,12 +51,9 @@ import { useMe, useMyMenus, useSignOut } from '@/hooks/auth/useAuth';
 import { useUnreadCount, useNotifications, useMarkRead, useMarkAllRead } from '@/hooks/platform/useNotifications';
 import { useWebSocketNotifications } from '@/hooks/platform/useWebSocketNotifications';
 import { NOTIFICATION_CATALOG, notifLabelOf, notifPathOf } from '@/lib/notification-catalog';
-import { useConsultations } from '@/hooks/consulting/useConsultations';
 import { usePpaContracts, useAllContractChanges } from '@/hooks/ppa/usePpa';
 import { useVolumeContracts } from '@/hooks/lease/useLease';
 import { useMyPlantIds } from '@/hooks/monitoring/useMyPlantFilter';
-import { useOnboardingStore } from '@/stores/useOnboardingStore';
-import { useAssetStore } from '@/stores/useAssetStore';
 import type { LucideIcon } from 'lucide-react';
 
 /* ────────────────────────────────────────────────────────────────── */
@@ -305,21 +302,8 @@ function filterByMenuPermission(items: GnbItem[], allowedCodes: Set<string> | nu
 /*  Helpers                                                          */
 /* ────────────────────────────────────────────────────────────────── */
 
-const INDEPENDENT_ONLY_PATHS = [
-  '/consultant/earnings',
-  '/consultant/proposals',
-  '/consultant/tax-invoices',
-  '/consultant/referral',
-];
-
-function resolveChildren(
-  item: GnbItem,
-  persona: Persona,
-  opts?: { isAgencyAffiliated?: boolean },
-): GnbChild[] | undefined {
-  const children = item.childrenByPersona?.[persona] ?? item.children;
-  if (!children || !opts?.isAgencyAffiliated) return children;
-  return children.filter((c) => !INDEPENDENT_ONLY_PATHS.includes(c.to));
+function resolveChildren(item: GnbItem, persona: Persona): GnbChild[] | undefined {
+  return item.childrenByPersona?.[persona] ?? item.children;
 }
 
 function findActiveGnbItem(pathname: string, items: GnbItem[], persona: Persona): GnbItem | null {
@@ -778,26 +762,6 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     if (authHydrated && !user) router.replace('/login');
   }, [authHydrated, user, router]);
 
-  // Auto-complete onboarding & asset registration for all personas on login
-  useEffect(() => {
-    if (!user) return;
-    const onboarding = useOnboardingStore.getState();
-    const asset = useAssetStore.getState();
-    onboarding.hydrate();
-    asset.hydrate();
-    const personas: Array<'generator' | 'consumer' | 'consultant' | 'admin' | 'spc'> = [
-      'generator',
-      'consumer',
-      'consultant',
-      'admin',
-      'spc',
-    ];
-    for (const p of personas) {
-      if (!onboarding.isCompleted(p)) onboarding.complete(p);
-      if (!asset.isRegistered(p)) asset.register(p);
-    }
-  }, [user]);
-
   const { data: contractsData } = usePpaContracts();
   const { data: leaseData } = useVolumeContracts();
   const { hasLease, hasDirect } = useMemo(() => {
@@ -833,6 +797,11 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     // 주소로 직접 들어와도 계약 뒤의 화면은 볼 수 없다 — 처음 화면(컨설팅 홈)으로
     if (preContract && !isPreContractPath(pathname)) router.replace(PRE_CONTRACT_HOME);
   }, [preContract, pathname, router]);
+  // 설비만 있는 기업(연료전지 · ORC · EV 충전설비) — 태양광용 화면(대시보드 · 예지보전 · 안전 · 보고서)은 닫고 자기 설비 상세로(lib/pre-contract)
+  const facilityOnly = persona !== 'admin' && tradeReady && !!user && isFacilityOnly(tradeContracts, user.companyId);
+  useEffect(() => {
+    if (facilityOnly && isFacilityOnlyBlocked(pathname)) router.replace(FACILITY_ONLY_HOME);
+  }, [facilityOnly, pathname, router]);
 
   const visibleItems = useMemo(() => {
     let items = filterByPersona(GNB_ITEMS, persona);
@@ -846,27 +815,22 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         .filter((item) => item.menuCode === 'RE100' || item.to === '/org')
         .map((item) => (item.menuCode === 'RE100' ? { ...item, toByPersona: { ...item.toByPersona, [persona]: PRE_CONTRACT_HOME } } : item));
     }
+    // 설비만 있는 기업 — 통합관제를 누르면 대시보드가 아니라 자기 설비 상세로
+    if (facilityOnly) {
+      items = items.map((item) => (item.menuCode === 'CONTROL' ? { ...item, toByPersona: { ...item.toByPersona, [persona]: FACILITY_ONLY_HOME } } : item));
+    }
     return items;
-  }, [persona, generatorHasPlants, allowedMenus, preContract]);
+  }, [persona, generatorHasPlants, allowedMenus, preContract, facilityOnly]);
   const activeGnb = useMemo(
     () => findActiveGnbItem(pathname, visibleItems, persona),
     [pathname, visibleItems, persona],
   );
-  const isAgencyAffiliated = persona === 'consultant' && !!user?.agencyId;
-  const rawResolvedChildren = activeGnb ? resolveChildren(activeGnb, persona, { isAgencyAffiliated }) : undefined;
+  const rawResolvedChildren = activeGnb ? resolveChildren(activeGnb, persona) : undefined;
   // 자식 레벨 권한 필터 — menuCode 있는 항목은 depth1 권한(role_menus) 보유 시에만 노출 (빈 권한 집합=전체 허용은 기둥 필터와 동일 규칙)
   const resolvedChildren = useMemo(
     () => rawResolvedChildren?.filter((c) => !c.menuCode || !allowedMenus || allowedMenus.has(c.menuCode)),
     [rawResolvedChildren, allowedMenus],
   );
-  const { data: consultationsData } = useConsultations(undefined, {
-    enabled: persona === 'consultant',
-  });
-  const pendingRequestCount = useMemo(() => {
-    if (persona !== 'consultant') return 0;
-    const list = (consultationsData as any)?.content ?? [];
-    return list.filter((c: any) => c.status === 'APPLIED' && !c.consultantId).length;
-  }, [consultationsData, persona]);
   // 변경·해지 신규(REQUESTED) 건수 — LNB 알림 뱃지 (회사 스코프 자동)
   const { data: changesData } = useAllContractChanges();
   const pendingChangeCount = useMemo(() => {
@@ -882,11 +846,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     }
     // 계약 전 기업 — 왼쪽 메뉴도 계약 전에 열리는 것만(거래 신청 · 거래 이력 · 컨설팅 · 무료진단 · 교육)
     if (preContract) children = children.filter((ch) => PRE_CONTRACT_MENU.has(ch.to));
-    if (persona === 'consultant' && pendingRequestCount > 0) {
-      children = children.map((c) =>
-        c.to === '/consulting/consulting-requests' ? { ...c, badge: pendingRequestCount } : c,
-      );
-    }
+    // 설비만 있는 기업 — 태양광용 화면은 왼쪽 메뉴에서도 뺀다
+    if (facilityOnly) children = children.filter((ch) => !isFacilityOnlyBlocked(ch.to));
     // 관리자 쪽은 역할 · 권한의 메뉴 권한(조회)이 없는 메뉴를 숨긴다 — 관리자 역할은 전부(최고 관리자 따로 없음, 2026-11-24)
     if (persona === 'admin') {
       const roles = user?.roles ?? [];
@@ -896,14 +857,14 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       children = children.map((c) => (c.to === '/platform/trading/approvals' ? { ...c, badge: pendingChangeCount } : c));
     }
     return children;
-  }, [resolvedChildren, activeGnb, hasLease, hasDirect, persona, pendingRequestCount, pendingChangeCount, user?.roles, preContract]);
+  }, [resolvedChildren, activeGnb, hasLease, hasDirect, persona, pendingChangeCount, user?.roles, preContract, facilityOnly]);
   const hasSidebar = !!activeChildren && activeChildren.length > 0;
   const isFullscreenMap = FULLSCREEN_MAP_PATHS.includes(pathname);
   const isIframe = IFRAME_PATHS.includes(pathname);
 
   // 기업 계정은 계약 이력을 확인한 뒤에 그린다 — 계약 전 기업에게 막힌 화면이 잠깐이라도 보이지 않게
   const waitingTrade = persona !== 'admin' && !tradeReady;
-  const blockedHere = preContract && !isPreContractPath(pathname);
+  const blockedHere = (preContract && !isPreContractPath(pathname)) || (facilityOnly && isFacilityOnlyBlocked(pathname));
   if (!hydrated || !authHydrated || !user || waitingTrade || blockedHere) {
     return <div className="min-h-screen app-backdrop" />;
   }
@@ -942,18 +903,17 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 // 알림 클릭 목적지 — 페르소나별로 올바른 화면으로 라우팅한다.
 // (백엔드 link 포맷 "/{linkType}/{linkId}" — trading-request/trading-match/ppa-contract/ppa-contract-change 등)
 function getNotifLink(n: { type: string; link?: string }, persona: Persona): string | null {
-  const isSpcLike = persona === 'spc' || persona === 'admin';
-  const isGen = persona === 'generator' || persona === 'consumer'; // 기업 계정은 같은 전력거래 메뉴
-  // 페르소나별 거래/계약 목적지
-  const tradeList = isSpcLike ? '/platform/trading/history' : isGen ? '/generator/trading/history' : '/ppa/trading';
+  // 계정은 관리자 / 기업 둘 — 기업 계정(자가소비 · PPA)은 같은 전력거래 메뉴
+  const isSpcLike = persona === 'admin';
+  const tradeList = isSpcLike ? '/platform/trading/history' : '/generator/trading/history';
   const dealOrTrading = (_id: string) => tradeList;
-  const myContracts = isSpcLike ? '/platform/ppa/contracts' : isGen ? '/generator/ppa/contracts' : '/ppa/contracts';
-  const changes = isSpcLike ? '/platform/trading/changes' : isGen ? '/generator/trading/changes' : myContracts;
-  const settlement = isSpcLike ? '/platform/ppa/billing/tax-invoice' : isGen ? '/generator/ppa/direct/revenue/tax-invoice' : '/ppa/billing/settlement';
+  const myContracts = isSpcLike ? '/platform/ppa/contracts' : '/generator/ppa/contracts';
+  const changes = isSpcLike ? '/platform/trading/changes' : '/generator/trading/changes';
+  const settlement = isSpcLike ? '/platform/ppa/billing/tax-invoice' : '/generator/ppa/direct/revenue/tax-invoice';
 
   // 알림 항목표에 있는 알림은 항목표의 '클릭 시 이동'대로(계정별 메뉴 주소) — src/lib/notification-catalog.ts notifPathOf
   if (NOTIFICATION_CATALOG.some((e) => e.key === n.type)) {
-    const base = notifPathOf(n.type, isSpcLike ? 'admin' : isGen ? 'generator' : 'consumer');
+    const base = notifPathOf(n.type, isSpcLike ? 'admin' : 'generator');
     // 그 건의 상세로 — 알림에 실린 건(/view?id= · ?company= 등)을 목록 주소 뒤에 붙인다
     return base && n.link && /^(\/view)?\?/.test(n.link) ? base + n.link : base;
   }
@@ -988,8 +948,6 @@ function getNotifLink(n: { type: string; link?: string }, persona: Persona): str
         case 'onboarding':
         case 'onboarding-step':
           return '/platform/onboarding';
-        case 'proposal':
-          return '/consultant/proposals';
       }
     }
     return n.link;

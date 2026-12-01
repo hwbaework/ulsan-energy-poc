@@ -82,14 +82,15 @@ export default function MonitoringPlantListPage() {
       header: '설비 용량',
       width: '120px',
       align: 'right',
-      render: (row) => <span className="text-sm text-slate-300 tabular-nums">{row.capacity.toLocaleString()} kW</span>,
+      // EV 충전설비는 발전 설비가 아니라 용량 · 출력 · 발전량이 없다 — 0 대신 '-'(아래 두 칸도)
+      render: (row) => <span className="text-sm text-slate-300 tabular-nums">{row.type === 'EV_CHARGER' ? '-' : `${row.capacity.toLocaleString()} kW`}</span>,
     },
     {
       key: 'currentOutput',
       header: '현재출력',
       width: '120px',
       align: 'right',
-      render: (row) => <span className="text-sm text-white tabular-nums">{row.currentOutput.toLocaleString()} kW</span>,
+      render: (row) => <span className="text-sm text-white tabular-nums">{row.type === 'EV_CHARGER' ? '-' : `${row.currentOutput.toLocaleString()} kW`}</span>,
     },
     {
       key: 'dailyEnergy',
@@ -97,7 +98,7 @@ export default function MonitoringPlantListPage() {
       width: '120px',
       align: 'right',
       render: (row) => (
-        <span className="text-sm text-slate-300 tabular-nums">{(row.dailyEnergy ?? 0).toLocaleString()} kWh</span>
+        <span className="text-sm text-slate-300 tabular-nums">{row.type === 'EV_CHARGER' ? '-' : `${(row.dailyEnergy ?? 0).toLocaleString()} kWh`}</span>
       ),
     },
     {

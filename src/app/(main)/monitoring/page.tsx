@@ -43,9 +43,7 @@ import type { MonitoringPlant, EnergySource, PlantStatus } from '@/types/monitor
 import { SOURCE, SOURCE_ORDER } from '@/lib/design';
 import { Zap, ChevronRight, Wifi, WifiOff, Radio, Thermometer, Wind, Sunrise, Sunset, Eye, EyeOff } from 'lucide-react';
 import { useMonitoringPlants } from '@/hooks/monitoring/useMonitoring';
-import { useMyPlantMatcher, useMyPlantIds, filterPlantsByOwnership } from '@/hooks/monitoring/useMyPlantFilter';
-import Link from 'next/link';
-import { MapPin } from 'lucide-react';
+import { useMyPlantMatcher, filterPlantsByOwnership } from '@/hooks/monitoring/useMyPlantFilter';
 
 /* ────────────────────────────────────────────────────────────────── */
 /*  Constants                                                        */
@@ -55,6 +53,7 @@ const TYPE_MARKER_ICONS: Record<EnergySource, string> = {
   SOLAR: '/assets/icon/icon_zoom_out_sun.svg',
   ORC: '/assets/icon/icon_zoom_out_orc.svg',
   FUEL_CELL: '/assets/icon/icon_zoom_out_fuel_cell.svg',
+  EV_CHARGER: '/assets/icon/icon_zoom_out_fuel_cell.svg', // 좌표가 없어 핀을 찍지 않는다 — 자리만
 };
 
 /** 이상감지 시 핀을 빨강으로 보이게 하는 필터. 각 핀 색(design.ts SOURCE.color)의 hue 를 0°(빨강)로 회전 — 핀 색이 바뀌면 같이 조정 */
@@ -62,12 +61,14 @@ const ANOMALY_PIN_FILTER: Record<EnergySource, string> = {
   SOLAR: 'hue-rotate(-38deg) saturate(1.4)', // #F59E0B (38°)
   ORC: 'hue-rotate(102deg) saturate(1.4)', // #8B5CF6 (258°)
   FUEL_CELL: 'hue-rotate(-217deg) saturate(1.4)', // #3B82F6 (217°)
+  EV_CHARGER: 'none',
 };
 
 const TYPE_LABELS: Record<EnergySource, string> = {
   SOLAR: '태양광',
   ORC: 'ORC',
   FUEL_CELL: '연료전지',
+  EV_CHARGER: 'EV 충전설비',
 };
 
 const STATUS_COLORS: Record<PlantStatus, string> = {
@@ -86,7 +87,6 @@ const STATUS_LABELS_MAP: Record<PlantStatus, string> = {
   OFFLINE: '정지',
 };
 
-type LayerKey = 'plants' | 'anomalyHighlight' | 'performanceHeatmap';
 
 /* ────────────────────────────────────────────────────────────────── */
 /*  Helpers: Marker icons                                            */
@@ -457,7 +457,7 @@ function SidePanel({
   }
 
   /* Level 0: Nothing selected — Portfolio summary */
-  const sourceCapacity: Record<EnergySource, number> = { SOLAR: 0, ORC: 0, FUEL_CELL: 0 };
+  const sourceCapacity: Record<EnergySource, number> = { SOLAR: 0, ORC: 0, FUEL_CELL: 0, EV_CHARGER: 0 };
   plants.forEach((p) => {
     sourceCapacity[p.type as EnergySource] += p.capacity;
   });
@@ -569,7 +569,6 @@ export default function MonitoringPage() {
   const mapRef = useRef<MapboxMap | null>(null);
   const { data: laseePlants } = useMonitoringPlants();
   const myPlantMatcher = useMyPlantMatcher();
-  const { hasPlants, isGenerator, isLoading: isPlantLoading } = useMyPlantIds();
 
   const plants = useMemo(
     () => filterPlantsByOwnership(laseePlants ?? [], myPlantMatcher),
@@ -580,7 +579,6 @@ export default function MonitoringPage() {
   const [selectedKind, setSelectedKind] = useState<PlantContractKind | undefined>(undefined);
   const [hoveredPlant, setHoveredPlant] = useState<MonitoringPlant | null>(null);
   const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(null);
-  const [, setZoomLevel] = useState(15);
   const [overlaysHidden, setOverlaysHidden] = useState(false);
   const [hiddenTypes, setHiddenTypes] = useState<Set<EnergySource>>(new Set());
   const toggleType = (t: EnergySource) =>
@@ -590,12 +588,6 @@ export default function MonitoringPage() {
       else next.add(t);
       return next;
     });
-  const layers: Record<LayerKey, boolean> = {
-    plants: true,
-    anomalyHighlight: false,
-    performanceHeatmap: false,
-  };
-
 
   const ZOOM_IN = 15;
   const RIGHT_PANEL_PX = 396;
@@ -637,10 +629,6 @@ export default function MonitoringPage() {
     if (mapRef.current && plants.length > 0) handleMapLoad(mapRef.current);
   }, [plants, handleMapLoad]);
 
-  const handleZoomChanged = useCallback((zoom: number) => {
-    setZoomLevel(zoom);
-  }, []);
-
   // 우측 패널(396px)·상단 HUD·하단 바를 제외한 가시 영역 중앙으로 이동
   const flyTo = useCallback((lat: number, lng: number) => {
     const map = mapRef.current;
@@ -670,68 +658,33 @@ export default function MonitoringPage() {
 
   const markers = useMemo<MapMarkerSpec[]>(() => {
     const list: MapMarkerSpec[] = [];
-    if (layers.performanceHeatmap) {
-      for (const plant of plants) {
-        const pct = plant.capacity > 0 ? (plant.currentOutput / plant.capacity) * 100 : 0;
-        const color = pct >= 80 ? '#10B981' : pct >= 50 ? '#F59E0B' : '#EF4444';
-        list.push({
-          id: `heatmap-${plant.plantId}`,
-          lat: plant.latitude ?? 0,
-          lng: plant.longitude ?? 0,
-          halo: { color, radius: 40 },
-        });
-      }
-    }
-    if (layers.plants) {
-      for (const plant of plants) {
-        if (hiddenTypes.has(plant.type as EnergySource)) continue;
-        const isSelected = selected?.plantId === plant.plantId;
-        const isAnomalyDimmed = layers.anomalyHighlight && plant.status === 'NORMAL';
-        list.push({
-          id: `p-${plant.plantId}`,
-          lat: plant.latitude ?? 0,
-          lng: plant.longitude ?? 0,
-          iconUrl: TYPE_MARKER_ICONS[plant.type as EnergySource] ?? TYPE_MARKER_ICONS.SOLAR,
-          size: isSelected ? 1.2 : 0.8,
-          title: plant.name,
-          opacity: isAnomalyDimmed ? 0.3 : 1,
-          // 이상감지: 핀 색을 빨강으로 (핀 PNG 색상을 hue 회전 — 흰 아이콘은 그대로)
-          iconFilter: plant.status === 'ANOMALY' ? ANOMALY_PIN_FILTER[plant.type as EnergySource] : undefined,
-          onClick: () => selectPlant(plant),
-          onMouseEnter: (e) => {
-            setHoveredPlant(plant);
-            setHoverPos({ x: e.clientX, y: e.clientY });
-          },
-          onMouseLeave: () => {
-            setHoveredPlant(null);
-            setHoverPos(null);
-          },
-        });
-      }
+    for (const plant of plants) {
+      if (hiddenTypes.has(plant.type as EnergySource)) continue;
+      // 좌표가 없는 설비(EV 충전설비 · 새 계약 발전소)는 지도에 없다 — 목록 · 상세에만
+      if (!plant.latitude || !plant.longitude) continue;
+      const isSelected = selected?.plantId === plant.plantId;
+      list.push({
+        id: `p-${plant.plantId}`,
+        lat: plant.latitude ?? 0,
+        lng: plant.longitude ?? 0,
+        iconUrl: TYPE_MARKER_ICONS[plant.type as EnergySource] ?? TYPE_MARKER_ICONS.SOLAR,
+        size: isSelected ? 1.2 : 0.8,
+        title: plant.name,
+        // 이상감지: 핀 색을 빨강으로 (핀 PNG 색상을 hue 회전 — 흰 아이콘은 그대로)
+        iconFilter: plant.status === 'ANOMALY' ? ANOMALY_PIN_FILTER[plant.type as EnergySource] : undefined,
+        onClick: () => selectPlant(plant),
+        onMouseEnter: (e) => {
+          setHoveredPlant(plant);
+          setHoverPos({ x: e.clientX, y: e.clientY });
+        },
+        onMouseLeave: () => {
+          setHoveredPlant(null);
+          setHoverPos(null);
+        },
+      });
     }
     return list;
-  }, [plants, layers, selected, selectPlant, hiddenTypes]);
-
-  if (isGenerator && !isPlantLoading && !hasPlants) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6 px-4">
-        <div className="w-20 h-20 rounded-full bg-slate-800/60 flex items-center justify-center">
-          <MapPin className="w-10 h-10 text-slate-500" />
-        </div>
-        <div className="text-center space-y-2">
-          <h2 className="text-xl font-semibold text-white">등록된 발전소가 없습니다</h2>
-          <p className="text-sm text-slate-400 max-w-md">
-            자원 등록을 완료하면 이 화면에서 발전소 위치와 실시간 발전 현황을 모니터링할 수 있습니다.
-          </p>
-        </div>
-        <Link href="/generator/ppa/resources/register">
-          <Button variant="primary" size="lg">
-            자원 등록하기
-          </Button>
-        </Link>
-      </div>
-    );
-  }
+  }, [plants, selected, selectPlant, hiddenTypes]);
 
   return (
     <div className="fixed top-[100px] left-52 right-0 bottom-0">
@@ -743,7 +696,6 @@ export default function MonitoringPage() {
         markers={markers}
         onMapClick={handleMapClick}
         onMapLoad={handleMapLoad}
-        onZoomChanged={handleZoomChanged}
       />
 
       {/* ── Overlays ── */}

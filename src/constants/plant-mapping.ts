@@ -3,8 +3,9 @@ import { DEMO_COMPANIES } from '@/data/companies';
 export interface LaseePlantInfo {
   laseeId: number;
   name: string;
-  latitude: number;
-  longitude: number;
+  /** 좌표 — 없으면 지도에 표시하지 않는다(목록 · 상세에만) */
+  latitude?: number;
+  longitude?: number;
 }
 
 /**
@@ -20,20 +21,12 @@ export const LASEE_PLANTS: LaseePlantInfo[] = [
   ...SOLAR_PLANTS,
   { laseeId: 17601, name: '연료전지', latitude: 35.50376, longitude: 129.31617 }, // 남구 상개동 427-5 (근사)
   { laseeId: 17602, name: 'ORC', latitude: 35.502657, longitude: 129.329262 }, // 남구 사평로 119 (근사)
+  { laseeId: 17603, name: 'EV 충전설비' }, // 울산국가산단 통합안전관리센터 — 좌표를 받지 않아 지도에는 없다(lib/ev-chargers)
 ];
 
 export const LASEE_PLANT_MAP: Record<number, LaseePlantInfo> = Object.fromEntries(
   LASEE_PLANTS.map((p) => [p.laseeId, p]),
 );
-
-export function isLaseePlant(plantId: number): boolean {
-  return plantId in LASEE_PLANT_MAP;
-}
-
-export function getLaseeCoords(laseeId: number): { latitude: number; longitude: number } | null {
-  const info = LASEE_PLANT_MAP[laseeId];
-  return info ? { latitude: info.latitude, longitude: info.longitude } : null;
-}
 
 /**
  * 새 계약으로 생긴 발전소의 번호 — 신청에 발전소가 없으면 계약에 90000 + 계약 번호를 준다(stores/useTradingPocStore).

@@ -3,30 +3,24 @@
 import { BackButton } from '@/components/layout/PageTitle';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
-import { useRouter } from 'next/navigation';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { ProgressBar } from '@/components/ui/ProgressBar';
 import { RmsAreaChart, RmsLineChart } from '@/components/ui/Chart';
-import { DataTable, type Column } from '@/components/features/DataList';
 import { SectionCard } from '@/components/features';
 import { Breadcrumb } from '@/components/layout/Breadcrumb';
-import { ContractBadge, SourceBadge, StatusBadge, StatusPill } from '@/components/ui/Design';
-import { CONTRACT_KIND, anomalyStateOf, contractSplitOf, gradeOf } from '@/lib/design';
+import { ContractBadge, SourceBadge, StatusBadge } from '@/components/ui/Design';
+import { CONTRACT_KIND, contractSplitOf } from '@/lib/design';
 import { useEnergySettings } from '@/hooks/common/useSettings';
-import { Sun, Thermometer, Wind, Zap, TrendingUp, TrendingDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import type { EnergySource, PlantStatus, InverterStatus, PlantConnectionStatus, PlantContractKind } from '@/types/monitoring';
-import { isLaseePlant } from '@/constants/plant-mapping';
 import { useMonitoringPlantDetail, useMonitoringPlantHistory, useMonitoringPlants } from '@/hooks/monitoring/useMonitoring';
 import { useMyPlantMatcher, filterPlantsByOwnership } from '@/hooks/monitoring/useMyPlantFilter';
 import { contractDisplayName, expandByContract } from '@/lib/contract-plants';
 import { ConnectionBanner, InverterDetailSection } from '@/components/features/monitoring/InverterPanels';
 import { PpaOpInfo } from '@/components/features/monitoring/PpaSchedule';
 import { FuelCellDetail, OrcDetail } from '@/components/features/monitoring/HeatPlantPanels';
+import { EvChargerDetail } from '@/components/features/monitoring/EvChargerPanels';
 import { useHydrateTradingPoc, useTradingPocStore } from '@/stores/useTradingPocStore';
 
 
+/** 발전소 상세에 쓰는 값 — 화면은 하나다(표의 발전소 · 새 계약 발전소 모두 같은 구성). 표에 없는 발전소용 옛 화면은 지웠다(2026-12-01) */
 interface MockPlantDetail {
   id: number;
   name: string;
@@ -35,28 +29,7 @@ interface MockPlantDetail {
   capacity: number;
   currentOutput: number;
   address: string;
-  manager: string;
-  managerPhone: string;
   todayGeneration: number;
-  monthGeneration: number;
-  expectedGeneration: number;
-  irradiance: number;
-  irradianceCumulative: number;
-  ambientTemp: number;
-  moduleTemp: number;
-  windSpeed: number;
-  realtime: { pvVoltage: number; pvCurrent: number; pvPower: number };
-  equipment: {
-    id: number;
-    name: string;
-    type: string;
-    output: number;
-    capacity: number;
-    temp: string;
-    status: string;
-  }[];
-  anomalies: { id: number; title: string; severity: string; detectedAt: string; status: string }[];
-  consumers: { id: number; name: string; contractType: string; capacity: number; contractAmount: number }[];
   connectionStatus?: PlantConnectionStatus;
   inverters?: InverterStatus[];
   contractType?: string;
@@ -64,30 +37,6 @@ interface MockPlantDetail {
   contracts?: { kind: string; capacityKw: number }[];
 }
 
-const HOURLY = Array.from({ length: 24 }, (_, i) => ({
-  time: `${String(i).padStart(2, '0')}:00`,
-  output: Math.round(Math.max(0, Math.sin(((i - 4) / 16) * Math.PI) * 400 + Math.random() * 40)),
-}));
-
-const FORECAST_DATA = Array.from({ length: 24 }, (_, i) => {
-  const base = Math.max(0, Math.sin(((i - 4) / 16) * Math.PI) * 420);
-  return {
-    time: `${String(i).padStart(2, '0')}:00`,
-    actual: i <= 14 ? Math.round(base + (Math.random() - 0.5) * 60) : 0,
-    forecast: Math.round(base + (Math.random() - 0.5) * 30),
-  };
-});
-
-const REALTIME_SERIES = Array.from({ length: 60 }, (_, i) => {
-  const min = i;
-  const hour = 14;
-  return {
-    time: `${hour}:${String(min).padStart(2, '0')}`,
-    voltage: +(370 + Math.random() * 20).toFixed(1),
-    current: +(0.9 + Math.random() * 0.3).toFixed(2),
-    power: +(360 + Math.random() * 60).toFixed(1),
-  };
-});
 
 const MAX_REALTIME_POINTS = 120;
 
@@ -137,7 +86,6 @@ export default function PlantDetailPage() {
   const { id } = useParams<{ id: string }>();
   // 목록에서 계약 행을 골라 들어오면 그 계약만 보여준다 (?contract=SELF_CONSUMPTION | ONSITE)
   const selectedContract = useSearchParams().get('contract') as PlantContractKind | null;
-  const router = useRouter();
   const numId = Number(id);
   const { data: apiPlant, isError } = useMonitoringPlantDetail(numId);
   // 계약 유형별 단가 — 자가소비는 한전 단가(절감액), 온사이트는 PPA 계약 단가(PPA 요금). 관리자 에너지 설정값
@@ -149,8 +97,8 @@ export default function PlantDetailPage() {
     const today = now.toISOString().slice(0, 10);
     return { monthFrom: `${today.slice(0, 7)}-01`, yearFrom: `${now.getFullYear()}-01-01`, today };
   }, []);
-  const { data: monthHistory } = useMonitoringPlantHistory(isLaseePlant(numId) ? numId : 0, periodRange.monthFrom, periodRange.today);
-  const { data: yearHistory } = useMonitoringPlantHistory(isLaseePlant(numId) ? numId : 0, periodRange.yearFrom, periodRange.today);
+  const { data: monthHistory } = useMonitoringPlantHistory(numId, periodRange.monthFrom, periodRange.today);
+  const { data: yearHistory } = useMonitoringPlantHistory(numId, periodRange.yearFrom, periodRange.today);
   const monthEnergy = useMemo(() => sumDailyEnergy(monthHistory as any), [monthHistory]);
   const yearEnergy = useMemo(() => sumDailyEnergy(yearHistory as any), [yearHistory]);
   // 돌아갈 목록이 있는지 — 발전소가 1개인 역할(발전사업자)은 목록 화면이 없으므로 뒤로 버튼도 없다
@@ -170,7 +118,7 @@ export default function PlantDetailPage() {
     return { from, to };
   }, []);
   const { data: historyData } = useMonitoringPlantHistory(
-    isLaseePlant(numId) ? numId : 0,
+    numId,
     historyRange.from,
     historyRange.to,
   );
@@ -197,20 +145,7 @@ export default function PlantDetailPage() {
           capacity: (apiPlant as any).capacity ?? 0,
           currentOutput: (apiPlant as any).currentOutput ?? 0,
           address: (apiPlant as any).address ?? '',
-          manager: (apiPlant as any).manager ?? '',
-          managerPhone: (apiPlant as any).managerPhone ?? '',
           todayGeneration: (apiPlant as any).dailyEnergy ?? (apiPlant as any).todayGeneration ?? 0,
-          monthGeneration: (apiPlant as any).monthGeneration ?? 0,
-          expectedGeneration: (apiPlant as any).expectedGeneration ?? 0,
-          irradiance: (apiPlant as any).irradiance ?? 0,
-          irradianceCumulative: (apiPlant as any).irradianceCumulative ?? 0,
-          ambientTemp: (apiPlant as any).ambientTemp ?? 0,
-          moduleTemp: (apiPlant as any).moduleTemp ?? 0,
-          windSpeed: (apiPlant as any).windSpeed ?? 0,
-          realtime: (apiPlant as any).realtime ?? { pvVoltage: 0, pvCurrent: 0, pvPower: 0 },
-          equipment: (apiPlant as any).equipment ?? [],
-          anomalies: (apiPlant as any).anomalies ?? [],
-          consumers: (apiPlant as any).consumers ?? [],
           connectionStatus: (apiPlant as any).connectionStatus,
           inverters: (apiPlant as any).inverters,
           contractType: (apiPlant as any).contractType,
@@ -218,80 +153,7 @@ export default function PlantDetailPage() {
           contracts: (apiPlant as any).contracts,
         }
       : (undefined as any);
-  const [selectedConsumer, setSelectedConsumer] = useState(plant?.consumers?.[0]?.id ?? 0);
   if (!plant) return null;
-
-  const hasLasee = isLaseePlant(plant.id);
-  const outputPercent = plant.capacity > 0 ? (plant.currentOutput / plant.capacity) * 100 : 0;
-  const genDiff =
-    plant.expectedGeneration > 0 ? ((plant.todayGeneration / plant.expectedGeneration - 1) * 100).toFixed(1) : '0';
-  const genDiffPositive = Number(genDiff) >= 0;
-
-  const activeConsumer = plant.consumers.find((c) => c.id === selectedConsumer);
-
-  const equipCols: Column<(typeof plant.equipment)[0]>[] = [
-    {
-      key: 'name',
-      header: '설비명',
-      width: '140px',
-      render: (r) => <span className="text-sm font-medium text-white">{r.name}</span>,
-    },
-    { key: 'type', header: '유형', render: (r) => <span className="text-sm text-slate-300">{r.type}</span> },
-    {
-      key: 'output',
-      header: '출력',
-      render: (r) => (
-        <span className="text-sm text-white tabular-nums">
-          {r.output} / {r.capacity} kW
-        </span>
-      ),
-    },
-    {
-      key: 'temp',
-      header: '온도',
-      render: (r) => <span className="text-sm text-slate-300 tabular-nums">{r.temp}</span>,
-    },
-    {
-      key: 'status',
-      header: '상태',
-      width: '80px',
-      render: (r) => (
-        <Badge variant={r.status === 'normal' ? 'success' : r.status === 'warning' ? 'warning' : 'danger'}>
-          {r.status === 'normal' ? '정상' : r.status === 'warning' ? '주의' : '이상'}
-        </Badge>
-      ),
-    },
-  ];
-
-  const anomalyCols: Column<(typeof plant.anomalies)[0]>[] = [
-    { key: 'title', header: '이상 내용', render: (r) => <span className="text-sm text-white">{r.title}</span> },
-    {
-      key: 'severity',
-      header: '심각도',
-      width: '90px',
-      render: (r) => {
-        const s = gradeOf(r.severity);
-        return <StatusPill tone={s.tone} label={s.label} />;
-      },
-    },
-    {
-      key: 'detectedAt',
-      header: '감지 시각',
-      width: '180px',
-      render: (r) => (
-        <span className="text-sm text-slate-400 tabular-nums">{new Date(r.detectedAt).toLocaleString('ko-KR')}</span>
-      ),
-    },
-    {
-      key: 'status',
-      header: '처리',
-      width: '90px',
-      render: (r) => {
-        const s = anomalyStateOf(r.severity, r.status); // 전원 꺼짐 / 통신오류 / 수신 끊김 / 위험 / 경고 — 이상감지 관리 목록과 같은 칸
-        return <StatusPill tone={s.tone} label={s.label} />;
-      },
-    },
-  ];
 
   return (
     <div className="space-y-6">
@@ -323,221 +185,85 @@ export default function PlantDetailPage() {
       {/* 연료전지 · ORC — 인버터가 없어 계측 구조가 다르다(호기 · 모듈 · 열 계통) */}
       {plant.type === 'FUEL_CELL' && <FuelCellDetail />}
       {plant.type === 'ORC' && <OrcDetail />}
+      {plant.type === 'EV_CHARGER' && <EvChargerDetail />}
 
-      {/* Connection Status Banner (LASEE plants only) */}
-      {plant.type === 'SOLAR' && hasLasee && plant.connectionStatus && (
+      {/* 연결 상태 줄 */}
+      {plant.type === 'SOLAR' && plant.connectionStatus && (
         <ConnectionBanner status={plant.connectionStatus} plantId={numId} />
       )}
 
       {plant.type === 'SOLAR' && (<>
-      {/* KPI Row */}
-      {hasLasee ? (
-        /* 계약별로 행을 나눈다 — 자가소비 / onsite 각각 KPI 한 줄. 출력·발전량은 계약 용량 비율로 배분(계약별 계측 없음) */
-        <div className="space-y-5">
-          {(() => {
-            const split = contractSplitOf(plant);
-            const total = split.reduce((s, c) => s + c.capacityKw, 0) || plant.capacity || 1;
-            const all = split.length > 0 ? split : [{ kind: undefined as PlantContractKind | undefined, capacityKw: plant.capacity }];
-            // 목록에서 고른 계약만 — 없거나 안 맞으면 전부
-            const picked = all.filter((c) => c.kind === selectedContract);
-            const rows = picked.length > 0 ? picked : all;
-            const card = (label: string, value: string, sub?: string) => (
-              <div key={label} className="rounded-lg border border-accent/20 bg-surface-card p-4">
-                <p className="text-sm text-slate-300 mb-1">{label}</p>
-                <p className="text-2xl font-bold text-white tabular-nums">{value}</p>
-                {sub && <p className="mt-1 text-xs text-slate-300 tabular-nums">{sub}</p>}
-              </div>
+      {/* 계약별로 행을 나눈다 — 자가소비 / PPA 각각 KPI 한 줄. 출력·발전량은 계약 용량 비율로 배분(계약별 계측 없음) */}
+      <div className="space-y-5">
+        {(() => {
+          const split = contractSplitOf(plant);
+          const total = split.reduce((s, c) => s + c.capacityKw, 0) || plant.capacity || 1;
+          const all = split.length > 0 ? split : [{ kind: undefined as PlantContractKind | undefined, capacityKw: plant.capacity }];
+          // 목록에서 고른 계약만 — 없거나 안 맞으면 전부
+          const picked = all.filter((c) => c.kind === selectedContract);
+          const rows = picked.length > 0 ? picked : all;
+          const card = (label: string, value: string, sub?: string) => (
+            <div key={label} className="rounded-lg border border-accent/20 bg-surface-card p-4">
+              <p className="text-sm text-slate-300 mb-1">{label}</p>
+              <p className="text-2xl font-bold text-white tabular-nums">{value}</p>
+              {sub && <p className="mt-1 text-xs text-slate-300 tabular-nums">{sub}</p>}
+            </div>
+          );
+          return rows.map((c) => {
+            const share = c.capacityKw / total;
+            const meta = c.kind ? CONTRACT_KIND[c.kind] : undefined;
+            const output = Math.round(plant.currentOutput * share);
+            const energy = Math.round(plant.todayGeneration * share);
+            const cumulative = Math.round(((apiPlant as any)?.totalEnergy ?? 0) * share);
+            const month = Math.round(monthEnergy * share);
+            const year = Math.round(yearEnergy * share);
+            // onsite — 금월 발전량 × 계약 단가 = SPC 에 납부하는 금액
+            const ppaPrice = unitPriceOf(CONTRACT_KIND.ONSITE.priceKey);
+            const payment = Math.round(month * ppaPrice);
+            const isOnsite = c.kind === 'ONSITE';
+            return (
+              <section key={c.kind ?? 'all'} className="space-y-2">
+                {/* 계약 유형은 헤더 배지로 보인다. 두 계약을 한 화면에 같이 볼 때만 행을 구분하는 제목을 둔다 */}
+                {rows.length > 1 && meta && <h2 className="text-base font-bold text-white">{meta.label}</h2>}
+                {/* 자가소비: 설비 용량 · 현재 출력 · 금일 발전량 · 누적 발전량 · 년 발전량 · 월 발전량
+                    PPA:  설비 용량 · 현재 출력 · 금일 발전량 · 누적 발전량 · 월 발전량 · 금월 금액(대시보드와 같은 이름, 2026-11-25 사용자) */}
+                {/* 3 + 3 두 줄 */}
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                  {card('설비 용량', `${c.capacityKw.toLocaleString()} kW`)}
+                  {card('현재 출력', `${output.toLocaleString()} kW`)}
+                  {card('금일 발전량', `${energy.toLocaleString()} kWh`)}
+                  {card('누적 발전량', `${cumulative.toLocaleString()} kWh`)}
+                  {isOnsite
+                    ? [
+                        card('월 발전량', `${month.toLocaleString()} kWh`),
+                        card('금월 금액', `${payment.toLocaleString()} 원`, `금월 ${month.toLocaleString()} kWh × ₩${ppaPrice.toLocaleString()}/kWh`),
+                      ]
+                    : [card('년 발전량', `${year.toLocaleString()} kWh`), card('월 발전량', `${month.toLocaleString()} kWh`)]}
+                </div>
+              </section>
             );
-            return rows.map((c) => {
-              const share = c.capacityKw / total;
-              const meta = c.kind ? CONTRACT_KIND[c.kind] : undefined;
-              const output = Math.round(plant.currentOutput * share);
-              const energy = Math.round(plant.todayGeneration * share);
-              const cumulative = Math.round(((apiPlant as any)?.totalEnergy ?? 0) * share);
-              const month = Math.round(monthEnergy * share);
-              const year = Math.round(yearEnergy * share);
-              // onsite — 금월 발전량 × 계약 단가 = SPC 에 납부하는 금액
-              const ppaPrice = unitPriceOf(CONTRACT_KIND.ONSITE.priceKey);
-              const payment = Math.round(month * ppaPrice);
-              const isOnsite = c.kind === 'ONSITE';
-              return (
-                <section key={c.kind ?? 'all'} className="space-y-2">
-                  {/* 계약 유형은 헤더 배지로 보인다. 두 계약을 한 화면에 같이 볼 때만 행을 구분하는 제목을 둔다 */}
-                  {rows.length > 1 && meta && <h2 className="text-base font-bold text-white">{meta.label}</h2>}
-                  {/* 자가소비: 설비 용량 · 현재 출력 · 금일 발전량 · 누적 발전량 · 년 발전량 · 월 발전량
-                      PPA:  설비 용량 · 현재 출력 · 금일 발전량 · 누적 발전량 · 월 발전량 · 금월 금액(대시보드와 같은 이름, 2026-11-25 사용자) */}
-                  {/* 3 + 3 두 줄 */}
-                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-                    {card('설비 용량', `${c.capacityKw.toLocaleString()} kW`)}
-                    {card('현재 출력', `${output.toLocaleString()} kW`)}
-                    {card('금일 발전량', `${energy.toLocaleString()} kWh`)}
-                    {card('누적 발전량', `${cumulative.toLocaleString()} kWh`)}
-                    {isOnsite
-                      ? [
-                          card('월 발전량', `${month.toLocaleString()} kWh`),
-                          card('금월 금액', `${payment.toLocaleString()} 원`, `금월 ${month.toLocaleString()} kWh × ₩${ppaPrice.toLocaleString()}/kWh`),
-                        ]
-                      : [card('년 발전량', `${year.toLocaleString()} kWh`), card('월 발전량', `${month.toLocaleString()} kWh`)]}
-                  </div>
-                </section>
-              );
-            });
-          })()}
-        </div>
+          });
+        })()}
+      </div>
+
+      {/* 금일 발전량 추이 */}
+      {historyData && historyData.length > 0 ? (
+        <RmsAreaChart
+          data={last24.map((p) => ({ time: hhmm(p.time), energy: +p.dailyEnergy.toFixed(1) }))}
+          xKey="time"
+          areas={[{ key: 'energy', name: '누적 발전량 (kWh)', color: '#10B981' }]}
+          title="금일 발전량 추이"
+          description="최근 24시간"
+          height={280}
+        />
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-          <div className="rounded-lg border border-accent/20 bg-surface-card p-4">
-            <p className="text-sm text-slate-300 mb-1">현재 출력</p>
-            <p className="text-2xl font-bold text-white tabular-nums">
-              {plant.currentOutput.toLocaleString()} <span className="text-sm font-normal text-slate-500">kW</span>
-            </p>
-            <div className="mt-2">
-              <ProgressBar value={outputPercent} variant="success" showValue label="가동률" />
-            </div>
-          </div>
-          <div className="rounded-lg border border-accent/20 bg-surface-card p-4">
-            <p className="text-sm text-slate-300 mb-1">금일 발전량</p>
-            <p className="text-2xl font-bold text-white tabular-nums">
-              {plant.todayGeneration.toLocaleString()} <span className="text-sm font-normal text-slate-500">kWh</span>
-            </p>
-            <div className="flex items-center gap-1 mt-1">
-              {genDiffPositive ? (
-                <TrendingUp size={12} className="text-emerald-400" />
-              ) : (
-                <TrendingDown size={12} className="text-red-400" />
-              )}
-              <span className={cn('text-xs tabular-nums', genDiffPositive ? 'text-emerald-400' : 'text-red-400')}>
-                예상 대비 {genDiffPositive ? '+' : ''}
-                {genDiff}%
-              </span>
-            </div>
-          </div>
-          <div className="rounded-lg border border-accent/20 bg-surface-card p-4">
-            <p className="text-sm text-slate-300 mb-1">금일 예상 발전량</p>
-            <p className="text-2xl font-bold text-white tabular-nums">
-              {plant.expectedGeneration.toLocaleString()}{' '}
-              <span className="text-sm font-normal text-slate-500">kWh</span>
-            </p>
-          </div>
-          <div className="rounded-lg border border-accent/20 bg-surface-card p-4">
-            <p className="text-sm text-slate-300 mb-1">금월 발전량</p>
-            <p className="text-2xl font-bold text-white tabular-nums">
-              {plant.monthGeneration.toLocaleString()} <span className="text-sm font-normal text-slate-500">kWh</span>
-            </p>
-          </div>
-          <div className="rounded-lg border border-accent/20 bg-surface-card p-4">
-            <p className="text-sm text-slate-300 mb-1">일사량 누적</p>
-            <p className="text-2xl font-bold text-white tabular-nums">
-              {plant.irradianceCumulative} <span className="text-sm font-normal text-slate-500">kWh/m²</span>
-            </p>
-            <p className="text-xs text-slate-300 mt-1">현재 {plant.irradiance} W/m²</p>
-          </div>
+        <div className="rounded-lg border border-accent/20 bg-surface-card p-8 text-center h-[280px] flex items-center justify-center">
+          <p className="text-sm text-slate-500">발전량 데이터를 수집 중입니다.</p>
         </div>
       )}
 
-      {/* 금일 발전량 추이(전폭) — 비 LASEE 는 현장 정보 + 실시간 계측 */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {hasLasee ? null : (
-          <div className="rounded-lg border border-accent/20 bg-surface-card p-5 space-y-4">
-            <p className="text-sm font-medium text-white">현장 정보</p>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10">
-                  <Sun size={16} className="text-amber-400" />
-                </div>
-                <div>
-                  <p className="text-xs text-slate-300">일사량</p>
-                  <p className="text-sm font-medium text-white tabular-nums">{plant.irradiance} W/m²</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/10">
-                  <Thermometer size={16} className="text-red-400" />
-                </div>
-                <div>
-                  <p className="text-xs text-slate-300">외기 온도</p>
-                  <p className="text-sm font-medium text-white tabular-nums">{plant.ambientTemp}°C</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500/10">
-                  <Thermometer size={16} className="text-orange-400" />
-                </div>
-                <div>
-                  <p className="text-xs text-slate-300">모듈 온도</p>
-                  <p className="text-sm font-medium text-white tabular-nums">{plant.moduleTemp}°C</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/10">
-                  <Wind size={16} className="text-cyan-400" />
-                </div>
-                <div>
-                  <p className="text-xs text-slate-300">풍속</p>
-                  <p className="text-sm font-medium text-white tabular-nums">{plant.windSpeed} m/s</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t border-accent/10 pt-4">
-              <p className="text-sm font-medium text-white mb-3 flex items-center gap-1.5">
-                <Zap size={14} className="text-primary" /> 실시간 계측 데이터
-              </p>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="rounded-lg bg-white/[0.02] ring-1 ring-white/[0.06] p-3 text-center">
-                  <p className="text-xs text-slate-300">PV 전압</p>
-                  <p className="text-lg font-bold text-white tabular-nums">{plant.realtime.pvVoltage.toFixed(1)}</p>
-                  <p className="text-xs text-slate-300">V</p>
-                </div>
-                <div className="rounded-lg bg-white/[0.02] ring-1 ring-white/[0.06] p-3 text-center">
-                  <p className="text-xs text-slate-300">PV 전류</p>
-                  <p className="text-lg font-bold text-white tabular-nums">{plant.realtime.pvCurrent.toFixed(2)}</p>
-                  <p className="text-xs text-slate-300">A</p>
-                </div>
-                <div className="rounded-lg bg-white/[0.02] ring-1 ring-white/[0.06] p-3 text-center">
-                  <p className="text-xs text-slate-300">PV 전력</p>
-                  <p className="text-lg font-bold text-white tabular-nums">{plant.realtime.pvPower.toFixed(1)}</p>
-                  <p className="text-xs text-slate-300">kW</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* 큰 차트: 금일 발전량 추이 */}
-        <div className={hasLasee ? 'lg:col-span-3' : 'lg:col-span-2'}>
-          {hasLasee && historyData && historyData.length > 0 ? (
-            <RmsAreaChart
-              data={last24.map((p) => ({ time: hhmm(p.time), energy: +p.dailyEnergy.toFixed(1) }))}
-              xKey="time"
-              areas={[{ key: 'energy', name: '누적 발전량 (kWh)', color: '#10B981' }]}
-              title="금일 발전량 추이"
-              description="최근 24시간"
-              height={280}
-            />
-          ) : !hasLasee ? (
-            <RmsLineChart
-              data={REALTIME_SERIES}
-              xKey="time"
-              lines={[
-                { key: 'voltage', name: '전압 (V)', color: '#F59E0B' },
-                { key: 'current', name: '전류 (A)', color: '#10B981' },
-                { key: 'power', name: '전력 (kW)', color: '#3B82F6' },
-              ]}
-              title="실시간 계측 추이"
-              description="최근 1시간"
-              height={280}
-            />
-          ) : (
-            <div className="rounded-lg border border-accent/20 bg-surface-card p-8 text-center h-[280px] flex items-center justify-center">
-              <p className="text-sm text-slate-500">발전량 데이터를 수집 중입니다.</p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 아래 그리드: 실시간 출력 추이 + 24시간 출력 추이 */}
-      {hasLasee && historyData && historyData.length > 0 ? (
+      {/* 실시간 출력 추이 + 24시간 출력 추이 */}
+      {historyData && historyData.length > 0 ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <RmsLineChart
             data={realtimeSeries}
@@ -559,27 +285,6 @@ export default function PlantDetailPage() {
             height={220}
           />
         </div>
-      ) : !hasLasee ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <RmsAreaChart
-            data={HOURLY}
-            xKey="time"
-            areas={[{ key: 'output', name: '발전량 (kW)', color: '#2563EB' }]}
-            title="24시간 발전 추이"
-            height={220}
-          />
-          <RmsLineChart
-            data={FORECAST_DATA}
-            xKey="time"
-            lines={[
-              { key: 'actual', name: '실제 (kW)', color: '#3B82F6' },
-              { key: 'forecast', name: '예측 (kW)', color: '#F97316' },
-            ]}
-            title="예측 오차 추이 (Actual vs Forecast)"
-            description="AI 예측 정확도"
-            height={220}
-          />
-        </div>
       ) : (
         <div className="rounded-lg border border-accent/20 bg-surface-card p-8 text-center">
           <p className="text-sm text-slate-500">출력 이력 데이터를 수집 중입니다. 잠시 후 차트가 표시됩니다.</p>
@@ -593,81 +298,11 @@ export default function PlantDetailPage() {
         </>
       )}
 
-      {/* 인버터 상세 (LASEE plants) */}
-      {hasLasee && plant.inverters && plant.inverters.length > 0 && (
+      {/* 인버터 상세 */}
+      {plant.inverters && plant.inverters.length > 0 && (
         <SectionCard title="인버터 상세 현황" description={`${plant.inverters.length}대`} noPadding>
           <InverterDetailSection inverters={plant.inverters} flush />
         </SectionCard>
-      )}
-
-      {/* 설비 현황 (non-LASEE plants or as fallback) */}
-      {!hasLasee && (
-        <SectionCard title="설비 현황" description={`${plant.equipment.length}대 등록`}>
-          <DataTable columns={equipCols} data={plant.equipment} rowKey={(r) => r.id} />
-        </SectionCard>
-      )}
-
-      {/* 이상감지 + 대상 전기사용자 (non-LASEE only) */}
-      {!hasLasee && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <SectionCard title="이상감지" description="최근 7일">
-            {plant.anomalies.length > 0 ? (
-              <DataTable
-                columns={anomalyCols}
-                data={plant.anomalies}
-                rowKey={(r) => r.id}
-              />
-            ) : (
-              <p className="text-sm text-slate-500 text-center py-8">최근 7일간 이상 감지 내역이 없습니다</p>
-            )}
-          </SectionCard>
-
-          <SectionCard title="대상 전기사용자" description={`${plant.consumers.length}개사`}>
-            <div className="space-y-4">
-              <select
-                value={selectedConsumer}
-                onChange={(e) => setSelectedConsumer(Number(e.target.value))}
-                className="w-full h-9 rounded-lg border border-accent/30 bg-surface-dark px-3 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-              >
-                {plant.consumers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              {activeConsumer && (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="rounded-lg bg-white/[0.02] ring-1 ring-white/[0.06] p-3">
-                      <p className="text-xs text-slate-300">계약 유형</p>
-                      <Badge variant="primary" className="mt-1">
-                        {activeConsumer.contractType}
-                      </Badge>
-                    </div>
-                    <div className="rounded-lg bg-white/[0.02] ring-1 ring-white/[0.06] p-3">
-                      <p className="text-xs text-slate-300">계약 용량</p>
-                      <p className="text-sm font-medium text-white tabular-nums mt-1">{activeConsumer.capacity} kW</p>
-                    </div>
-                    <div className="rounded-lg bg-white/[0.02] ring-1 ring-white/[0.06] p-3">
-                      <p className="text-xs text-slate-300">계약 단가</p>
-                      <p className="text-sm font-medium text-white tabular-nums mt-1">
-                        {activeConsumer.contractAmount} 원/kWh
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="w-full"
-                    onClick={() => router.push(`/monitoring/consumer/${activeConsumer.id}`)}
-                  >
-                    전기사용자 상세보기
-                  </Button>
-                </div>
-              )}
-            </div>
-          </SectionCard>
-        </div>
       )}
       </>)}
 

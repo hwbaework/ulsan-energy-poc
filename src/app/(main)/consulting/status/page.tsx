@@ -55,7 +55,7 @@ export default function MyConsultingPage() {
 
   return (
     <div className="space-y-6">
-      <Breadcrumb items={[{ label: 'RE100', path: '/re100' }, { label: '내 컨설팅' }]} />
+      <Breadcrumb items={[{ label: 'RE100', path: '/consulting' }, { label: '내 컨설팅' }]} />
       <h1 className="text-2xl font-bold text-white">내 컨설팅</h1>
 
       {!isLoading && history.length === 0 ? (

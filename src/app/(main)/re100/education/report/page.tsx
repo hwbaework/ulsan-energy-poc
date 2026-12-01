@@ -34,7 +34,7 @@ function EducationReportInner() {
 
   // 관리자(SPC)만 작성·발행·삭제. 전기사용자·발전사업자는 열람·시험
   const user = useAuthStore((s) => s.user);
-  const isAdmin = ['admin', 'spc'].includes(getPersona(user));
+  const isAdmin = getPersona(user) === 'admin';
 
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -71,7 +71,7 @@ function EducationReportInner() {
       <div className="mb-4">
         <Breadcrumb
           items={[
-            { label: 'RE100', path: '/re100' },
+            { label: 'RE100', path: '/consulting' },
             { label: 'RE100 교육', path: '/re100/education' },
             { label: '교육 자료', path: '/re100/education' },
             { label: report.title },

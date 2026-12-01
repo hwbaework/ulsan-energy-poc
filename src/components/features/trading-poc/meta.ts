@@ -33,7 +33,6 @@ export const REQUEST_STATUS: Record<TradeRequestStatus, { label: string; tone: S
   CANCELLED: { label: '취소', tone: 'muted' },
 };
 export const IN_PROGRESS: TradeRequestStatus[] = ['SUBMITTED', 'REVIEW', 'APPROVED'];
-export const FINISHED: TradeRequestStatus[] = ['SIGNED', 'REJECTED', 'CANCELLED'];
 
 export const CONTRACT_STATUS: Record<ContractStatus, { label: string; tone: StatusTone }> = {
   PENDING_SIGN: { label: '서명 대기', tone: 'warning' },
@@ -100,7 +99,6 @@ export const fmtKrw = (n: number) => `₩${fmtNum(Math.round(n))}`;
 export const fmtPrice = (n: number) => `₩${fmtNum(n, 1)}/kWh`;
 export const fmtDate = (iso?: string) => (iso ? iso.slice(0, 10) : '-');
 export const fmtDateTime = (iso?: string) => (iso ? iso.slice(0, 16).replace('T', ' ') : '-');
-export const fmtTerm = (start: string, end: string) => `${start} ~ ${end}`;
 export const daysLeft = (end: string) =>
   Math.ceil((new Date(end).getTime() - Date.now()) / 86_400_000);
 
@@ -108,14 +106,7 @@ export const daysLeft = (end: string) =>
 export const MONTHLY_KWH_PER_KW = 115;
 export const estimateMonthlyKwh = (capacityKw: number) =>
   Math.round(capacityKw * MONTHLY_KWH_PER_KW);
-export const estimateMonthlyAmount = (capacityKw: number, unitPrice: number) =>
-  Math.round(capacityKw * MONTHLY_KWH_PER_KW * unitPrice);
 
-/** 계약 조건 한 줄 — 자가소비: 설치 ₩1,350,000/kW · O&M ₩1,347,840/년 / PPA: ₩138/kWh */
-export const termsText = (t: { kind: PlantContractKind; unitPrice: number; installUnit?: number; omAnnual?: number }) =>
-  t.kind === 'SELF_CONSUMPTION' && (t.installUnit || t.omAnnual)
-    ? [t.installUnit ? `설치 ₩${fmtNum(t.installUnit)}/kW` : '', t.omAnnual ? `O&M ₩${fmtNum(t.omAnnual)}/년` : ''].filter(Boolean).join(' · ')
-    : fmtPrice(t.unitPrice);
 /** 예상 설치비 — 자가소비: 용량 × 설치 단가 + 추가 시공비 */
 export const totalCostOf = (t: { capacityKw: number; installUnit?: number; extraCost?: number }) =>
   t.installUnit ? t.capacityKw * t.installUnit + (t.extraCost ?? 0) : 0;

@@ -119,7 +119,7 @@ export function ConsultingDocuments() {
 
   return (
     <div className="space-y-6">
-      <Breadcrumb items={[{ label: 'RE100', path: '/re100' }, { label: '문서 관리' }]} />
+      <Breadcrumb items={[{ label: 'RE100', path: '/consulting' }, { label: '문서 관리' }]} />
       <h1 className="text-2xl font-bold text-white">문서 관리</h1>
 
       {/* 목록 왼쪽 · 미리보기 오른쪽 */}

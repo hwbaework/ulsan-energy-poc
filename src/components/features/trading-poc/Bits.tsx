@@ -6,14 +6,11 @@ import { SectionCard } from '@/components/features/SectionCard';
 import { Breadcrumb } from '@/components/layout/Breadcrumb';
 import { StatusPill } from '@/components/ui/Design';
 import { cn } from '@/lib/utils';
-import type { ChangeSign, ChangeStatus, Contract, ContractStatus, SignMark, TradeEvent, TradeRequest, TradeRequestStatus } from '@/types/trading-poc';
+import type { ChangeSign, ChangeStatus, Contract, ContractStatus, SignMark, TradeEvent, TradeRequest } from '@/types/trading-poc';
 import {
   CHANGE_STATUS,
-  CHANGE_STATE_TONE,
-  changeStateOf,
   CONTRACT_STATUS,
   PARTY_LABEL,
-  REQUEST_STATUS,
   fmtDateTime,
 } from './meta';
 
@@ -23,7 +20,7 @@ export function PageHeader({ title, parent, actions, crumb }: { title: string; p
   return (
     <div className="space-y-6">
       <Breadcrumb
-        items={[{ label: 'RE100', path: '/re100' }, ...(parent ? [{ label: parent }] : []), { label: crumb ?? title }]}
+        items={[{ label: 'RE100', path: '/consulting' }, ...(parent ? [{ label: parent }] : []), { label: crumb ?? title }]}
       />
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-white">{title}</h1>
@@ -33,10 +30,6 @@ export function PageHeader({ title, parent, actions, crumb }: { title: string; p
   );
 }
 
-export function RequestStatusPill({ status }: { status: TradeRequestStatus }) {
-  const m = REQUEST_STATUS[status];
-  return <StatusPill tone={m.tone} label={m.label} />;
-}
 export function ContractStatusPill({ status }: { status: ContractStatus }) {
   const m = CONTRACT_STATUS[status];
   return <StatusPill tone={m.tone} label={m.label} />;
@@ -45,12 +38,6 @@ export function ChangeStatusPill({ status }: { status: ChangeStatus }) {
   const m = CHANGE_STATUS[status];
   return <StatusPill tone={m.tone} label={m.label} />;
 }
-/** 변경·해지 상태 — 진행 중은 단계, 끝나면 반영 · 해지 · 반려 · 취소 */
-export function ChangeStatePill({ ch }: { ch: Parameters<typeof changeStateOf>[0] }) {
-  const st = changeStateOf(ch);
-  return <StatusPill tone={CHANGE_STATE_TONE[st]} label={st} />;
-}
-
 /** 라벨 14px · 값 16px — 거래 승인 상세와 같은 꼴 */
 export function Info({ label, value, className }: { label: string; value?: ReactNode; className?: string }) {
   return (

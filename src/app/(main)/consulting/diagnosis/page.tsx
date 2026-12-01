@@ -38,7 +38,7 @@ export default function DiagnosisPage() {
   const toast = useToastStore((s) => s.add);
   const createDiagnosis = useCreateDiagnosis();
   // 관리자만 — 전화로 들어온 신규 기업도 진단: 기존 기업을 고르거나 기업명·기업 주소를 직접 입력. 그 외는 로그인(가입) 값 고정
-  const isAdmin = ['admin', 'spc'].includes(getPersona(user));
+  const isAdmin = getPersona(user) === 'admin';
   const [target, setTarget] = useState({ pick: '', name: '', address: '' });
   const companyId = isAdmin ? Number(target.pick) || 0 : (user?.companyId ?? 0);
   const companyName = isAdmin ? target.name.trim() : (user?.companyName ?? '');
@@ -173,7 +173,7 @@ export default function DiagnosisPage() {
 
   return (
     <div className="space-y-6">
-      <Breadcrumb items={[{ label: 'RE100', path: '/re100' }, { label: '무료진단' }]} />
+      <Breadcrumb items={[{ label: 'RE100', path: '/consulting' }, { label: '무료진단' }]} />
 
       {view.kind === 'result' ? (
         <>

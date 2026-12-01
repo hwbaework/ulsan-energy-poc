@@ -215,7 +215,13 @@ export const useAuthStore = create<AuthState>()(
       merge: (persisted, current) => {
         const p = persisted as Partial<AuthState> | undefined;
         if (!p) return current;
-        const fresh = POC_EXTRA_ACCOUNTS.find((a) => a.user.email === p.user?.email)?.user ?? (p.role ? POC_USERS[p.role] : undefined);
+        // 그 이메일의 지금 계정 — 테스트 계정 · 역할 기본 계정 · 회원 목록 순. 어디에도 없으면 저장본 그대로 둔다.
+        // 전에는 테스트 계정 표에 없으면 역할 기본 계정(전기사용자 = 한길)의 기업으로 덮어써서, 회원 목록으로 들어온 계정(새로 가입해 승인된 회원 · 설비만 있는 기업)이 새로 고침하면 한길로 바뀌었다(2026-12-01)
+        const email = p.user?.email?.toLowerCase() ?? '';
+        const fresh =
+          POC_EXTRA_ACCOUNTS.find((a) => a.user.email === email)?.user ??
+          (Object.values(POC_USERS) as User[]).find((u) => u.email === email) ??
+          accountOfMember(email)?.user;
         const user = p.user && fresh ? { ...p.user, companyId: fresh.companyId, companyName: fresh.companyName, companyAddress: fresh.companyAddress } : (p.user ?? null);
         return { ...current, ...p, user };
       },

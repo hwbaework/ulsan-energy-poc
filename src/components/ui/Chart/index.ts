@@ -8,4 +8,3 @@ export {
   RmsPaybackChart,
   CHART_COLORS,
 } from './Chart';
-export { ScrollableChart } from './ScrollableChart';

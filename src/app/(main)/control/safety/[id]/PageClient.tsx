@@ -5,18 +5,16 @@ import { useParams } from 'next/navigation';
 import { Breadcrumb } from '@/components/layout';
 import { BackButton } from '@/components/layout/PageTitle';
 import { SafetyCompanyCard } from '@/components/features/control/SafetyCompanyCard';
-import { useMonitoringPlantDetail } from '@/hooks/monitoring/useMonitoring';
-import { getPersona, usePersonaOverride } from '@/lib/persona';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { useMonitoringPlantDetail, useMonitoringPlants } from '@/hooks/monitoring/useMonitoring';
+import { useMyPlantMatcher, filterPlantsByOwnership } from '@/hooks/monitoring/useMyPlantFilter';
 
 // 안전 상세 — 회사(발전소) 한 곳. 목록에서 줄을 눌러 들어온다(발전사업자는 바로).
 export default function SafetyDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const user = useAuthStore((s) => s.user);
-  const override = usePersonaOverride((s) => s.override);
-  const persona = override ?? getPersona(user);
-  // 발전사업자는 목록을 거치지 않고 바로 상세로 오므로 목록 뒤로가기를 두지 않는다.
-  const showBack = persona !== 'generator';
+  // 돌아갈 목록이 있을 때만 뒤로 버튼 — 발전소가 1개인 기업 계정은 목록 없이 바로 여기로 온다(목록 화면과 같은 규칙, 2026-12-01)
+  const { data: allPlants = [] } = useMonitoringPlants();
+  const myPlantMatcher = useMyPlantMatcher();
+  const showBack = filterPlantsByOwnership(allPlants, myPlantMatcher).filter((p) => p.type === 'SOLAR').length > 1;
   const { data: plant, isLoading } = useMonitoringPlantDetail(Number(id));
 
   if (isLoading || !plant) {

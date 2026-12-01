@@ -57,8 +57,6 @@ const num = (v: ReactNode) => <span className="whitespace-nowrap text-sm tabular
 const strong = (v: ReactNode) => (
   <span className="whitespace-nowrap text-sm font-medium tabular-nums text-white">{v}</span>
 );
-const ALL_MONTHS = monthsBetween(FIRST_MONTH, LAST_MONTH);
-const MONTH_OPTIONS = ALL_MONTHS.map((m) => ({ value: m, label: m }));
 
 /** 화면 제목 — E-데이터마켓 › 온실가스 인벤토리 › 화면 */
 export function GhgHeader({ title, actions, badge, crumb }: { title: string; actions?: ReactNode; badge?: string; crumb?: string }) {
@@ -96,7 +94,7 @@ export function Info({ label, value }: { label: string; value?: ReactNode }) {
 export function useGhgRole() {
   const user = useAuthStore((s) => s.user);
   const persona = getPersona(user);
-  const isAdmin = persona === 'admin' || persona === 'spc';
+  const isAdmin = persona === 'admin';
   const myId = user?.companyId ?? 0;
   /** 배출원 = 전력거래 체결 계약의 설비 */
   const all = useFacilities();
@@ -113,49 +111,6 @@ export function useRows() {
   const facilities = useFacilities();
   const rows = useMemo(() => reductionRows(fx, facilities), [fx.co2Key, fx.toe, fx.pine, facilities]); // eslint-disable-line react-hooks/exhaustive-deps
   return { fx, rows };
-}
-
-/** 기업 셀렉트 — 관리자만(전체 + 기업마다). 기업 계정은 자기 회사로 고정 */
-/** 기간 — 시작 달 ~ 종료 달을 직접 고른다 */
-export function MonthRange({
-  from,
-  to,
-  setFrom,
-  setTo,
-}: {
-  from: string;
-  to: string;
-  setFrom: (v: string) => void;
-  setTo: (v: string) => void;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-sm text-slate-400">기간</span>
-      <div className="w-32">
-        <Select
-          options={MONTH_OPTIONS.filter((o) => o.value <= to)}
-          value={from}
-          onChange={(e) => setFrom(e.target.value)}
-        />
-      </div>
-      <span className="text-slate-500">~</span>
-      <div className="w-32">
-        <Select
-          options={MONTH_OPTIONS.filter((o) => o.value >= from)}
-          value={to}
-          onChange={(e) => setTo(e.target.value)}
-        />
-      </div>
-    </div>
-  );
-}
-
-/** 처음 기간 — 금년 첫 달 ~ 마지막 달 */
-export function useMonthRange() {
-  const [y0, y1] = yearRange(LAST_MONTH.slice(0, 4));
-  const [from, setFrom] = useState(y0);
-  const [to, setTo] = useState(y1);
-  return { from, to, setFrom, setTo };
 }
 
 /** 기업 하나의 범위 — 관리자가 고른 기업 / 기업 계정은 자기 회사 */

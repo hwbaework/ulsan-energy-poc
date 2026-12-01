@@ -41,7 +41,7 @@ export function DocumentViewScreen() {
     <div className="space-y-6">
       <Breadcrumb
         items={[
-          { label: 'RE100', path: '/re100' },
+          { label: 'RE100', path: '/consulting' },
           { label: '문서 관리', path: base },
           ...(contract ? [{ label: contract.consumerCompanyName, path: companyHref }] : []),
           { label: doc?.title ?? '문서' },

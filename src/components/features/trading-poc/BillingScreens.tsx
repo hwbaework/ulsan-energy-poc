@@ -578,7 +578,7 @@ function BillingDetailScreen({ kind }: { kind: Kind }) {
     <div className="space-y-6">
       <Breadcrumb
         items={[
-          { label: 'RE100', path: '/re100' },
+          { label: 'RE100', path: '/consulting' },
           { label: '수익·정산' },
           { label: NAME[kind], path: list },
           { label: s ? `${s.period} ${s.consumerCompanyName}` : NAME[kind] },

@@ -21,7 +21,7 @@ export default function ConsultingDocumentViewPage() {
 
   return (
     <div className="space-y-6">
-      <Breadcrumb items={[{ label: 'RE100', path: '/re100' }, { label: '문서 관리', path: '/consulting/documents' }, { label: doc?.title ?? '문서' }]} />
+      <Breadcrumb items={[{ label: 'RE100', path: '/consulting' }, { label: '문서 관리', path: '/consulting/documents' }, { label: doc?.title ?? '문서' }]} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <BackButton href="/consulting/documents" label="문서 목록으로" />

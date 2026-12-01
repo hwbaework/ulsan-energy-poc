@@ -52,9 +52,8 @@ const nowHHMM = () => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-/** PPA 기업 — control: 끄고 켜는 발전사업자 자기 발전소(공급하는 곳 · 자기 회사 PPA 발전소, 박발전 = 한일튜브)만.
- *  view: 거기에 관리자 전체(조회만). 전기사용자는 둘 다 없음 */
-export function usePpaCompanies(scope: 'control' | 'view' = 'control') {
+/** PPA 기업 — 끄고 켜는 발전사업자 자기 발전소(공급하는 곳 · 자기 회사 PPA 발전소, 박발전 = 한일튜브)만. 관리자 · 전기사용자는 없음 */
+export function usePpaCompanies() {
   useHydrateTradingPoc();
   const contracts = useTradingPocStore((s) => s.contracts);
   const user = useAuthStore((s) => s.user);
@@ -66,11 +65,9 @@ export function usePpaCompanies(scope: 'control' | 'view' = 'control') {
     const mine =
       persona === 'generator'
         ? ppa.filter((c) => c.generatorCompanyId === companyId || c.consumerCompanyId === companyId)
-        : persona === 'admin' && scope === 'view'
-          ? ppa
-          : [];
+        : [];
     return [...new Map(mine.map((c) => [c.consumerCompanyId, { id: c.consumerCompanyId, name: c.consumerCompanyName, plant: c.plantName, plantId: c.plantId }])).values()];
-  }, [contracts, persona, companyId, scope]);
+  }, [contracts, persona, companyId]);
 }
 
 const by = () => useAuthStore.getState().user?.name ?? '회원';

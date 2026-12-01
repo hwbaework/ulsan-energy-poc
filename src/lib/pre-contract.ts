@@ -14,6 +14,7 @@
  * · 관리자는 해당 없음.
  */
 import type { Contract } from '@/types/trading-poc';
+import { facilityPlantOf } from '@/data/companies';
 
 /** 계약 전 기업의 처음 화면 — 컨설팅 홈. 가입하고 바로 거래를 신청하지 않을 수도 있어 신청 화면으로 밀지 않는다(2026-11-30 사용자) */
 export const PRE_CONTRACT_HOME = '/consulting';
@@ -44,5 +45,21 @@ export function isPreContractPath(pathname: string): boolean {
 /** 한 번이라도 계약한 기업인지 — 승인된 계약(진행 중 · 해지)이 있는지 */
 export function hasEverContracted(contracts: Contract[], companyId: number | null | undefined): boolean {
   if (companyId == null) return false;
+  // 계약은 없어도 통합관제 설비(연료전지 · ORC · EV 충전설비)를 가진 기업은 볼 화면이 있다 — 열어 둔다(data/companies FACILITY_COMPANIES)
+  if (facilityPlantOf(companyId) !== undefined) return true;
   return contracts.some((c) => c.consumerCompanyId === companyId && (c.status === 'ACTIVE' || c.status === 'TERMINATED'));
+}
+
+/**
+ * 설비만 있는 기업 — 태양광 계약 없이 통합관제 설비(연료전지 · ORC · EV 충전설비)만 가진 기업(data/companies FACILITY_COMPANIES).
+ * 통합관제의 대시보드 · 예지보전 · 안전 · 보고서는 태양광 발전량 식과 DX 센서로 그리는 화면이라 이 설비들에는 맞지 않는다
+ * (연료전지 계정에 '금월 8.89 MWh · 금일 535,013 kWh' 같은 값이 나왔다, 2026-12-01). 그래서 닫고, 통합관제의 처음 화면을 자기 설비 상세로 한다.
+ * 태양광 계약이 생기면(승인) 다른 기업과 같이 전부 열린다.
+ */
+export const FACILITY_ONLY_HOME = '/monitoring/plant';
+const FACILITY_ONLY_BLOCKED = ['/dashboard', '/control/predictive', '/control/safety', '/monitoring/reports'];
+export const isFacilityOnlyBlocked = (pathname: string) => FACILITY_ONLY_BLOCKED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+export function isFacilityOnly(contracts: Contract[], companyId: number | null | undefined): boolean {
+  if (facilityPlantOf(companyId) === undefined) return false;
+  return !contracts.some((c) => c.consumerCompanyId === companyId && (c.status === 'ACTIVE' || c.status === 'TERMINATED'));
 }

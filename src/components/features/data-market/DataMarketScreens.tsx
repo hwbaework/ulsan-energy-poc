@@ -143,7 +143,7 @@ function useDataRole() {
   useHydrateDataMarket();
   const user = useAuthStore((s) => s.user);
   const persona = getPersona(user);
-  const isAdmin = persona === 'admin' || persona === 'spc';
+  const isAdmin = persona === 'admin';
   const companyId = user?.companyId ?? 0;
   const companyName = user?.companyName ?? '';
   const consents = useDataMarketStore((s) => s.consents);

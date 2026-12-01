@@ -21,23 +21,6 @@ const won = (n: number) => `₩${fmtNum(Math.round(n))}`;
 export const periodOf = (d: Pick<TradeDocument, 'fileName'>) => d.fileName.match(/^(?:INV|TX)-(\d{4}-\d{2})-/)?.[1];
 export const BILLING_LABEL = { DRAFT: '작성 중', BILLED: '납부 대기', PAID: '납부 완료' } as const;
 
-/** 정산월 문서(청구서·세금계산서)를 화면에서 바로 만든다 — 달이 끝나고 발행된 달만 */
-export function billingDoc(category: 'INVOICE' | 'TAX', c: Contract, period: string): TradeDocument {
-  return {
-    id: -1,
-    category,
-    title: `${period} ${DOC_CATEGORY_LABEL[category]} — ${c.consumerCompanyName}`,
-    fileName: `${category === 'INVOICE' ? 'INV' : 'TX'}-${period}-${c.no}.pdf`,
-    contractId: c.id,
-    contractNo: c.no,
-    plantName: c.plantName,
-    partyCompanyIds: [c.generatorCompanyId, c.consumerCompanyId],
-    issuedAt: issueDateOf(period),
-    fileType: 'PDF',
-    sizeKb: 0,
-  };
-}
-
 /** 문서만 새 창에 옮겨 인쇄(PDF 저장) */
 export function printSheet(el: HTMLElement | null, title: string) {
   if (!el) return;

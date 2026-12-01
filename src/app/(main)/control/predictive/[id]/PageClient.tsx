@@ -4,20 +4,18 @@ import { BackButton } from '@/components/layout/PageTitle';
 import { KstNowChip } from '@/components/features/control/KstNowChip';
 import { useParams } from 'next/navigation';
 import { Breadcrumb } from '@/components/layout';
-import { useMonitoringPlantDetail } from '@/hooks/monitoring/useMonitoring';
+import { useMonitoringPlantDetail, useMonitoringPlants } from '@/hooks/monitoring/useMonitoring';
+import { useMyPlantMatcher, filterPlantsByOwnership } from '@/hooks/monitoring/useMyPlantFilter';
 import { DxPredictiveBoard } from '@/components/features/control/DxPredictiveBoard';
-import { getPersona, usePersonaOverride } from '@/lib/persona';
-import { useAuthStore } from '@/stores/useAuthStore';
 
 // 예지보전 상세 — 발전소 1곳의 DX 스마트센서 대시보드(요약 카드 · 설비별 상태 · 발전량 추이 · 센서 상세).
 
 export default function PredictiveDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const user = useAuthStore((s) => s.user);
-  const override = usePersonaOverride((s) => s.override);
-  const persona = override ?? getPersona(user);
-  // 발전사업자는 목록을 거치지 않고 바로 상세로 오므로 목록 뒤로가기를 두지 않는다.
-  const showBack = persona !== 'generator';
+  // 돌아갈 목록이 있을 때만 뒤로 버튼 — 발전소가 1개인 기업 계정은 목록 없이 바로 여기로 온다(목록 화면과 같은 규칙, 2026-12-01)
+  const { data: allPlants = [] } = useMonitoringPlants();
+  const myPlantMatcher = useMyPlantMatcher();
+  const showBack = filterPlantsByOwnership(allPlants, myPlantMatcher).filter((p) => p.type === 'SOLAR').length > 1;
   const numId = Number(id);
   const { data: plant, isLoading } = useMonitoringPlantDetail(numId);
 

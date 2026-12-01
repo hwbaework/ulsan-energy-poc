@@ -34,7 +34,7 @@ function EducationInner() {
 
   // 관리자(SPC)만 작성·발행·삭제. 전기사용자·발전사업자는 열람·시험·수료증
   const user = useAuthStore((s) => s.user);
-  const isAdmin = ['admin', 'spc'].includes(getPersona(user));
+  const isAdmin = getPersona(user) === 'admin';
   useSeedEducationDemo(user?.name, user?.companyName, !isAdmin);
 
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -50,7 +50,7 @@ function EducationInner() {
   return (
     <div className="space-y-6">
       <div className="mb-4">
-        <Breadcrumb items={isAdmin ? [{ label: 'RE100', path: '/re100' }, { label: 'RE100 교육', path: '/re100/education' }, { label: '교육 자료' }] : [{ label: 'RE100', path: '/re100' }, { label: 'RE100 교육' }]} />
+        <Breadcrumb items={isAdmin ? [{ label: 'RE100', path: '/consulting' }, { label: 'RE100 교육', path: '/re100/education' }, { label: '교육 자료' }] : [{ label: 'RE100', path: '/consulting' }, { label: 'RE100 교육' }]} />
       </div>
       <div className="flex items-start justify-between gap-4">
         <div>

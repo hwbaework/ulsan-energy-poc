@@ -216,7 +216,7 @@ export function TradeRequestsScreen() {
 
   return (
     <div className="space-y-6">
-      <Breadcrumb items={[{ label: 'RE100', path: '/re100' }, { label: '거래 신청' }]} />
+      <Breadcrumb items={[{ label: 'RE100', path: '/consulting' }, { label: '거래 신청' }]} />
       {/* 제목 줄 — 신청 버튼이 스크롤해도 따라온다 */}
       <div className="sticky top-[100px] z-20 -mt-3 flex items-center justify-between gap-3 py-3 backdrop-blur">
         <h1 className="text-2xl font-bold text-white">거래 신청</h1>

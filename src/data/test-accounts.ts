@@ -1,5 +1,5 @@
 import type { AccountKind } from '@/lib/account-icon';
-import { JOINED_ONLY_COMPANY, PENDING_SIGNUP_COMPANY } from './companies';
+import { FACILITY_COMPANIES, JOINED_ONLY_COMPANY, PENDING_SIGNUP_COMPANY } from './companies';
 
 /**
  * 테스트 계정 — 로그인 화면에서 Alt + 1 을 누르면 보이는 계정. **계정의 모든 경우를 하나씩**(2026-11-30 사용자: 최대한 모든 경우의 수를 화면에).
@@ -8,7 +8,7 @@ import { JOINED_ONLY_COMPANY, PENDING_SIGNUP_COMPANY } from './companies';
  *
  * | 묶음 | 경우 |
  * |---|---|
- * | 기업 관리자 | 자가소비(한길) · PPA(미포테크) · 자가소비 + PPA(한일튜브) · 계약 없음(여천테크) |
+ * | 기업 관리자 | 자가소비(한길) · PPA(미포테크) · 자가소비 + PPA(한일튜브) · 계약 없음(여천테크) · 설비만 있는 기업 셋 — 연료전지(롯데케미칼) · ORC(울산미포ORC발전) · EV 충전설비(울산테크노파크) |
  * | 기업 회원 | 같은 네 기업에 한 명씩 — 기업 관리자와 달리 사업자등록증을 못 보고 운전 일정 · 결제 수단 · 정산 계좌는 보기만 |
  * | 관리자 | 운영용(실제 데이터) · 화면설계서용(모든 경우 · 샘플 알림) |
  * | 로그인 불가 | 가입 승인 대기인 기업 관리자(부곡정밀, 기업도 승인 전) · 승인 대기인 기업 회원(여천테크) — 누르고 [로그인]하면 막는 알림이 뜬다 |
@@ -33,6 +33,8 @@ export const TEST_ACCOUNTS: TestAccount[] = [
   { no: 2, what: 'PPA', company: '미포테크', group: '기업 관리자', kind: 'companyAdmin', email: 'ppa@test.com', tone: 'amber' },
   { no: 3, what: '자가소비 + PPA', company: '한일튜브', group: '기업 관리자', kind: 'companyAdmin', email: 'operator@test.com', tone: 'amber' },
   { no: 4, what: '계약 없음', company: JOINED_ONLY_COMPANY.name, group: '기업 관리자', kind: 'companyAdmin', email: JOINED_ONLY_COMPANY.email, tone: 'violet' },
+  // 설비만 있는 기업 — 계약 없이 통합관제 설비(연료전지 · ORC · EV 충전설비)를 가진 기업
+  ...FACILITY_COMPANIES.map((f, i): TestAccount => ({ no: 13 + i, what: f.what, company: f.name, group: '기업 관리자', kind: 'companyAdmin', email: f.email, tone: 'sky' })),
   { no: 5, what: '자가소비', company: '한길', group: '기업 회원', kind: 'companyMember', email: 'choi@hangil.co.kr', tone: 'emerald' },
   { no: 6, what: 'PPA', company: '미포테크', group: '기업 회원', kind: 'companyMember', email: 'jung@mipotech.co.kr', tone: 'amber' },
   { no: 7, what: '자가소비 + PPA', company: '한일튜브', group: '기업 회원', kind: 'companyMember', email: 'kim@hanil.co.kr', tone: 'amber' },
