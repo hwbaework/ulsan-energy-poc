@@ -30,7 +30,6 @@ import * as monitoringApi from '@/api/monitoring';
 import type { PlantHistoryPoint } from '@/api/monitoring/monitoring';
 import { monitoringKeys } from '@/api/queryKeys';
 import { ELEC_FACTOR } from '@/lib/constants/emission-factor';
-import { facilityHourlyKw } from '@/lib/heat-plants';
 
 
 
@@ -47,26 +46,11 @@ function withForecast(
   rows: Array<Record<string, unknown> & { x: string }>,
   tu: TimeUnit,
   capacityKw: number,
-  /** 태양광이 아닌 설비(연료전지 · ORC · EV 충전설비) — 해 높이 곡선이 아니라 그 설비의 식으로(lib/heat-plants). 전에는 연료전지에도 낮에만 솟는 선이 그려졌다(2026-12-01) */
-  own?: { type: string; date: string; month: string; year: number },
 ) {
   const peak = capacityKw * 0.9; // 표준 일사 기준 피크 — 실측(기상 감쇠 반영)보다 완만하게 높음
-  const p2 = (n: number) => String(n).padStart(2, '0');
-  const dayKwh = (date: string) => facilityHourlyKw(own!.type, date).reduce((a, v) => a + v, 0);
-  const monthKwh = (ym: string) => {
-    const [y = 2026, m = 1] = ym.split('-').map(Number);
-    const days = new Date(y, m, 0).getDate();
-    let s = 0;
-    for (let d = 1; d <= days; d++) s += dayKwh(`${ym}-${p2(d)}`);
-    return s;
-  };
-  const ownHours = own && tu === 'hour' ? facilityHourlyKw(own.type, own.date) : [];
   return rows.map((row, i) => {
     let forecast: number;
-    if (own) {
-      forecast =
-        tu === 'hour' ? (ownHours[Number(String(row.x).slice(0, 2))] ?? 0) : tu === 'day' ? dayKwh(`${own.month}-${p2(i + 1)}`) : monthKwh(`${own.year}-${p2(i + 1)}`);
-    } else if (tu === 'hour') {
+    if (tu === 'hour') {
       // 해 있는 시간 07~19시 곡선 — 13시 최대, 17시 최대의 절반(설비 329.6 kW 면 10시 약 210, 17시 약 150). 2026-10-14 사용자 확인
       const hour = Number(String(row.x).slice(0, 2));
       const RISE = 7;
@@ -574,12 +558,6 @@ export default function DashboardPage() {
     return padded.sort((a, b) => a.x.localeCompare(b.x));
   }, [historyData]);
 
-  // 설비만 있는 기업(연료전지 · ORC · EV 충전설비) — 예상 발전량을 그 설비의 식으로
-  const ownType = !isAdmin && activePlants.length === 1 && activePlants[0]!.type !== 'SOLAR' ? activePlants[0]!.type : undefined;
-  const ownForecast = useMemo(
-    () => (ownType ? { type: ownType, date: genCtl.date, month: genCtl.month, year: Number(genCtl.year) } : undefined),
-    [ownType, genCtl.date, genCtl.month, genCtl.year],
-  );
   const genChartData = useMemo(() => {
     const base =
       genCtl.tu === 'hour'
@@ -590,7 +568,7 @@ export default function DashboardPage() {
     // 관리자 — 발전소 전체가 아니라 고른 계약 몫(자가소비 / PPA)만
     const share = isAdmin ? (selectedCompany?.share ?? 1) : 1;
     const scaled = share === 1 ? base : base.map((r) => ('generation' in r && typeof r.generation === 'number' ? { ...r, generation: Math.round(r.generation * share) } : r));
-    const rows = withForecast(scaled, genCtl.tu, kpiCapacity || 500, ownForecast) as Array<Record<string, unknown> & { x: string }>;
+    const rows = withForecast(scaled, genCtl.tu, kpiCapacity || 500) as Array<Record<string, unknown> & { x: string }>;
     // 발전소별 시리즈 — 같은 x 라벨에 p_<id> 값을 붙인다
     const byPlant = genCtl.tu === 'hour' ? hourlyByPlant : genCtl.tu === 'day' ? dailyByPlant : monthlyByPlant;
     const perPlant = new Map<string, Record<string, number>>();

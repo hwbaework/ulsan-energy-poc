@@ -14,7 +14,7 @@
  * · 관리자는 해당 없음.
  */
 import type { Contract } from '@/types/trading-poc';
-import { FACILITY_COMPANIES, facilityPlantOf } from '@/data/companies';
+import { facilityPlantOf } from '@/data/companies';
 
 /** 계약 전 기업의 처음 화면 — 컨설팅 홈. 가입하고 바로 거래를 신청하지 않을 수도 있어 신청 화면으로 밀지 않는다(2026-11-30 사용자) */
 export const PRE_CONTRACT_HOME = '/consulting';
@@ -52,16 +52,13 @@ export function hasEverContracted(contracts: Contract[], companyId: number | nul
 
 /**
  * 설비만 있는 기업 — 태양광 계약 없이 통합관제 설비(연료전지 · ORC · EV 충전설비)만 가진 기업(data/companies FACILITY_COMPANIES).
- * 대시보드는 다른 기업과 똑같이 연다(2026-12-01 사용자) — 발전 이력이 발전원마다 자기 식으로 나온다(mocks/poc/fixtures hourlyKwOf).
+ * 자기 설비 상세만 본다(2026-12-01 사용자). 대시보드는 계약 설비의 화면이라 닫는다 — 관리자 대시보드에도 이 설비들은 없다(관제 홈 · 발전소 상세에서 본다).
  * 예지보전 · 안전 · 보고서는 DX 센서 · 태양광 식으로 그리는 화면이라 이 설비들에는 맞지 않아 닫는다. 통합관제의 처음 화면은 자기 설비 상세.
  * 태양광 계약이 생기면(승인) 다른 기업과 같이 전부 열린다.
  */
 export const FACILITY_ONLY_HOME = '/monitoring/plant';
-const FACILITY_ONLY_BLOCKED = ['/control/predictive', '/control/safety', '/monitoring/reports'];
-/** EV 충전설비만 가진 기업 — 발전 설비가 아니라 대시보드(설비 용량 · 발전량)에 보일 값이 없다(열면 0 kW · - kWh). 대시보드도 닫는다 */
-const isEvOnly = (companyId: number | null | undefined) => FACILITY_COMPANIES.find((c) => c.id === companyId)?.what === 'EV 충전설비';
-export const isFacilityOnlyBlocked = (pathname: string, companyId?: number | null) =>
-  [...FACILITY_ONLY_BLOCKED, ...(isEvOnly(companyId) ? ['/dashboard'] : [])].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+const FACILITY_ONLY_BLOCKED = ['/dashboard', '/control/predictive', '/control/safety', '/monitoring/reports'];
+export const isFacilityOnlyBlocked = (pathname: string) => FACILITY_ONLY_BLOCKED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 export function isFacilityOnly(contracts: Contract[], companyId: number | null | undefined): boolean {
   if (facilityPlantOf(companyId) === undefined) return false;
   return !contracts.some((c) => c.consumerCompanyId === companyId && (c.status === 'ACTIVE' || c.status === 'TERMINATED'));
