@@ -282,17 +282,42 @@ export function orcToday(t: Date) {
   });
 }
 
-/** 금일 전력량(kWh) — 10분 간격 kW 의 합 ÷ 6 */
+/** 금일 0시부터 t 의 시(時)까지 정시 시각 — 발전 이력(시간별)과 같은 눈금 */
+function todayHours(t: Date): Date[] {
+  const out: Date[] = [];
+  for (let h = 0; h <= t.getHours(); h++) {
+    const d = new Date(t);
+    d.setHours(h, 0, 0, 0);
+    out.push(d);
+  }
+  return out;
+}
+/**
+ * 금일 전력량(kWh) — 정시마다의 kW 합(발전 이력 · 대시보드의 금월 · 금년과 같은 눈금).
+ * 전에는 10분 간격 합이라 이력의 금일 값과 조금 달라, 1일에 금월 발전량이 금일 발전량보다 작게 나왔다(2026-12-01)
+ */
 export function fuelCellTodayKwh(t: Date): number {
-  return Math.round(todaySteps(t).reduce((s, d) => s + fuelCellAt(d).reduce((a, u) => a + u.powerKw, 0), 0) / 6);
+  return todayHours(t).reduce((s, d) => s + Math.round(fuelCellAt(d).reduce((a, u) => a + u.powerKw, 0)), 0);
 }
 export function orcTodayKwh(t: Date): { gross: number; supply: number } {
   let gross = 0;
   let supply = 0;
-  for (const d of todaySteps(t)) {
+  for (const d of todayHours(t)) {
     const s = orcAt(d);
-    gross += s.grossKw;
+    gross += Math.round(s.grossKw);
     supply += s.supplyKw;
   }
-  return { gross: Math.round(gross / 6), supply: Math.round(supply / 6) };
+  return { gross, supply: Math.round(supply) };
+}
+
+/**
+ * 그날의 시간별 출력(kW, 24칸) — 발전 이력 · 대시보드의 예상 발전량이 같이 쓴다.
+ * 연료전지 · ORC 는 그 시각의 운전 값(위 식), 그 밖의 설비(EV 충전설비)는 발전 설비가 아니라 0.
+ */
+export function facilityHourlyKw(type: string, dateStr: string): number[] {
+  if (type !== 'FUEL_CELL' && type !== 'ORC') return Array.from({ length: 24 }, () => 0);
+  return Array.from({ length: 24 }, (_, h) => {
+    const t = new Date(`${dateStr}T${String(h).padStart(2, '0')}:00:00+09:00`);
+    return Math.round(type === 'ORC' ? orcAt(t).grossKw : fuelCellAt(t).reduce((a, u) => a + u.powerKw, 0));
+  });
 }

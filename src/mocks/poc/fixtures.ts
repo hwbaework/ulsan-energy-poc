@@ -25,7 +25,7 @@ import { useTradingPocStore } from '@/stores/useTradingPocStore';
 import { hasEverContracted, isPreContractPath } from '@/lib/pre-contract';
 import { FIELD_LABEL, useCompanyChangeStore } from '@/stores/useCompanyChangeStore';
 import { COMPANIES, USERS, canReadMenuPath } from './adminFixtures'; // 관리(ADMIN) 축 목업 + 역할별 메뉴 권한
-import { FC_CAPACITY_KW, ORC_CAPACITY_KW, fuelCellAt, fuelCellTodayKwh, orcAt, orcTodayKwh } from '@/lib/heat-plants';
+import { FC_CAPACITY_KW, ORC_CAPACITY_KW, facilityHourlyKw, fuelCellAt, fuelCellTodayKwh, orcAt, orcTodayKwh } from '@/lib/heat-plants';
 
 const NOW = '2026-09-15T10:00:00';
 
@@ -180,11 +180,7 @@ function kwhSince(capacityKw: number, plantId: number, sinceIso: string): number
  */
 function hourlyKwOf(p: Pick<LaseeMonitoringPlant, 'type' | 'capacity' | 'plantId'>, dateStr: string): number[] {
   if (p.type === 'SOLAR') return plantHourlyKw(p.capacity, p.plantId, dateStr);
-  if (p.type !== 'FUEL_CELL' && p.type !== 'ORC') return Array.from({ length: 24 }, () => 0);
-  return Array.from({ length: 24 }, (_, h) => {
-    const t = new Date(`${dateStr}T${String(h).padStart(2, '0')}:00:00+09:00`);
-    return Math.round(p.type === 'ORC' ? orcAt(t).grossKw : fuelCellAt(t).reduce((a, u) => a + u.powerKw, 0));
-  });
+  return facilityHourlyKw(p.type, dateStr);
 }
 /** 지금 이 시각의 출력(kW) — 발전 이력과 같은 식의 지금 시간 값 */
 function nowOutputKw(capacityKw: number, plantId: number): number {

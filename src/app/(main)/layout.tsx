@@ -800,7 +800,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   // 설비만 있는 기업(연료전지 · ORC · EV 충전설비) — 태양광용 화면(대시보드 · 예지보전 · 안전 · 보고서)은 닫고 자기 설비 상세로(lib/pre-contract)
   const facilityOnly = persona !== 'admin' && tradeReady && !!user && isFacilityOnly(tradeContracts, user.companyId);
   useEffect(() => {
-    if (facilityOnly && isFacilityOnlyBlocked(pathname)) router.replace(FACILITY_ONLY_HOME);
+    if (facilityOnly && isFacilityOnlyBlocked(pathname, user?.companyId)) router.replace(FACILITY_ONLY_HOME);
   }, [facilityOnly, pathname, router]);
 
   const visibleItems = useMemo(() => {
@@ -847,7 +847,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     // 계약 전 기업 — 왼쪽 메뉴도 계약 전에 열리는 것만(거래 신청 · 거래 이력 · 컨설팅 · 무료진단 · 교육)
     if (preContract) children = children.filter((ch) => PRE_CONTRACT_MENU.has(ch.to));
     // 설비만 있는 기업 — 태양광용 화면은 왼쪽 메뉴에서도 뺀다
-    if (facilityOnly) children = children.filter((ch) => !isFacilityOnlyBlocked(ch.to));
+    if (facilityOnly) children = children.filter((ch) => !isFacilityOnlyBlocked(ch.to, user?.companyId));
     // 관리자 쪽은 역할 · 권한의 메뉴 권한(조회)이 없는 메뉴를 숨긴다 — 관리자 역할은 전부(최고 관리자 따로 없음, 2026-11-24)
     if (persona === 'admin') {
       const roles = user?.roles ?? [];
@@ -864,7 +864,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 
   // 기업 계정은 계약 이력을 확인한 뒤에 그린다 — 계약 전 기업에게 막힌 화면이 잠깐이라도 보이지 않게
   const waitingTrade = persona !== 'admin' && !tradeReady;
-  const blockedHere = (preContract && !isPreContractPath(pathname)) || (facilityOnly && isFacilityOnlyBlocked(pathname));
+  const blockedHere = (preContract && !isPreContractPath(pathname)) || (facilityOnly && isFacilityOnlyBlocked(pathname, user?.companyId));
   if (!hydrated || !authHydrated || !user || waitingTrade || blockedHere) {
     return <div className="min-h-screen app-backdrop" />;
   }

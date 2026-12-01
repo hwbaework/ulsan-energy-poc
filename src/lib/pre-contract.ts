@@ -14,7 +14,7 @@
  * · 관리자는 해당 없음.
  */
 import type { Contract } from '@/types/trading-poc';
-import { facilityPlantOf } from '@/data/companies';
+import { FACILITY_COMPANIES, facilityPlantOf } from '@/data/companies';
 
 /** 계약 전 기업의 처음 화면 — 컨설팅 홈. 가입하고 바로 거래를 신청하지 않을 수도 있어 신청 화면으로 밀지 않는다(2026-11-30 사용자) */
 export const PRE_CONTRACT_HOME = '/consulting';
@@ -58,7 +58,10 @@ export function hasEverContracted(contracts: Contract[], companyId: number | nul
  */
 export const FACILITY_ONLY_HOME = '/monitoring/plant';
 const FACILITY_ONLY_BLOCKED = ['/control/predictive', '/control/safety', '/monitoring/reports'];
-export const isFacilityOnlyBlocked = (pathname: string) => FACILITY_ONLY_BLOCKED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+/** EV 충전설비만 가진 기업 — 발전 설비가 아니라 대시보드(설비 용량 · 발전량)에 보일 값이 없다(열면 0 kW · - kWh). 대시보드도 닫는다 */
+const isEvOnly = (companyId: number | null | undefined) => FACILITY_COMPANIES.find((c) => c.id === companyId)?.what === 'EV 충전설비';
+export const isFacilityOnlyBlocked = (pathname: string, companyId?: number | null) =>
+  [...FACILITY_ONLY_BLOCKED, ...(isEvOnly(companyId) ? ['/dashboard'] : [])].some((p) => pathname === p || pathname.startsWith(`${p}/`));
 export function isFacilityOnly(contracts: Contract[], companyId: number | null | undefined): boolean {
   if (facilityPlantOf(companyId) === undefined) return false;
   return !contracts.some((c) => c.consumerCompanyId === companyId && (c.status === 'ACTIVE' || c.status === 'TERMINATED'));
