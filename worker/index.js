@@ -46,10 +46,10 @@ async function weatherWarnings(request, env, ctx) {
 }
 
 /**
- * 지금 날씨 — /api/weather/now. 기상청 API허브 방재기상관측(AWS) 매분자료(nph-aws2_min)에서 울산(152) 지점의 기온 · 풍향/풍속(10분 평균).
+ * 지금 날씨 — /api/weather/now. 기상청 API허브 방재기상관측(AWS) 매분자료(nph-aws2_min)에서 장생포(898) 지점의 기온 · 풍향/풍속(10분 평균).
  * 관제 홈 상단에 쓴다. 너무 자주 부르지 않게 10분 동안 같은 답을 쓴다. 로컬은 scripts/toss-server.cjs 의 /weather/now 가 같은 일을 한다(응답 모양 같음).
  */
-const KMA_AWS_STN = 152;
+const KMA_AWS_STN = 898; // 장생포(898, 남구 매암동 — 산단 기준점에서 약 3.3 km로 가장 가까운 AWS 지점. 2026-12-01 지점정보 API 로 확인, 전에는 울산 152 · 약 8.4 km)
 async function weatherNow(request, env, ctx) {
   const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=UTF-8', ...extra } });
   if (!env.KMA_AUTH_KEY) return json({ code: 'KMA_NOT_CONFIGURED', message: 'KMA_AUTH_KEY 가 없습니다' }, 501);

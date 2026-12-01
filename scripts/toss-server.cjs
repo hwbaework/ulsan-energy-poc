@@ -128,9 +128,9 @@ async function kmaWarnings() {
 
 /* ── 지금 날씨(기상청 API허브 방재기상관측 AWS 매분자료 nph-aws2_min) — 관제 홈 상단의 기온 · 풍향/풍속 ──
  *  2026-12-01 실제 응답으로 확인: disp=3 이면 JSON { data: [{ YYMMDDHHMI, STN, WD10, WS10, TA, … }] }, tm2 를 비우면 지금 시각, 관측이 없으면 -50 아래 값.
- *  너무 자주 부르지 않는다 — 10분 동안 같은 답을 쓴다(화면을 몇 명이 열어도 기상청 호출은 10분에 한 번). 지점은 울산(152).
+ *  너무 자주 부르지 않는다 — 10분 동안 같은 답을 쓴다(화면을 몇 명이 열어도 기상청 호출은 10분에 한 번). 지점은 장생포(898, 남구 매암동 — 산단 기준점에서 약 3.3 km로 가장 가까운 AWS 지점. 2026-12-01 지점정보 API 로 확인, 전에는 울산 152 · 약 8.4 km).
  *  산단에 더 가까운 지점으로 바꾸려면 KMA_AWS_STN 만 고친다(worker/index.js 도 같이). */
-const KMA_AWS_STN = 152;
+const KMA_AWS_STN = 898;
 let kmaNowCache = { at: 0, data: null };
 async function kmaNow() {
   if (kmaNowCache.data && Date.now() - kmaNowCache.at < 10 * 60_000) return { status: 200, data: kmaNowCache.data };
@@ -228,6 +228,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`[toss] 로컬 결제 서버 http://localhost:${PORT} (${SECRET ? `시크릿 키 ${SECRET.slice(0, 8)}…` : '토스 시크릿 키 없음 — 결제는 꺼짐'})`);
-  console.log(KMA_KEY ? '[kma] 기상특보 켜짐 (/weather/warnings, 울산동부 · 울산서부) · 지금 날씨 켜짐 (/weather/now, 울산 152 · 10분마다)' : '[kma] 기상특보 꺼짐 — .env.local 에 KMA_AUTH_KEY 를 넣으면 켜집니다(없으면 특보 알림 없음)');
+  console.log(KMA_KEY ? '[kma] 기상특보 켜짐 (/weather/warnings, 울산동부 · 울산서부) · 지금 날씨 켜짐 (/weather/now, 장생포 898 · 10분마다)' : '[kma] 기상특보 꺼짐 — .env.local 에 KMA_AUTH_KEY 를 넣으면 켜집니다(없으면 특보 알림 없음)');
   console.log(usebReady() ? '[useb] 계좌실명조회 켜짐 (/account/holder)' : '[useb] 계좌실명조회 꺼짐 — .env.local 에 USEB_CLIENT_ID · USEB_CLIENT_SECRET 를 넣으면 켜집니다(없으면 화면은 데모 조회)');
 });
