@@ -536,19 +536,18 @@ function SidePanel({
               </div>
             );
           })}
+          {/* EV 충전설비 — 같은 카드의 한 줄(2026-12-01 사용자). 용량(kW)이 자료에 없어 막대 없이 대수만 적는다(lib/ev-chargers) */}
+          {plants.some((p) => p.type === 'EV_CHARGER') && (
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: SOURCE.EV_CHARGER.color }} />
+              <span className="text-sm text-slate-300 flex-1">{TYPE_LABELS.EV_CHARGER}</span>
+              <span className="text-sm font-medium text-white tabular-nums text-right">
+                {EV_CHARGER_COUNT}대 (양방향 {EV_V2G_COUNT}대)
+              </span>
+            </div>
+          )}
         </div>
       </div>
-
-      {/* EV 충전설비 — 발전원이 아니라 위 설비 용량 합계에 넣지 않고 대수만 따로 보여 준다(lib/ev-chargers) */}
-      {plants.some((p) => p.type === 'EV_CHARGER') && (
-        <div className="rounded-lg border border-accent/20 bg-surface-card p-3 flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: SOURCE.EV_CHARGER.color }} />
-          <span className="text-sm text-slate-300 flex-1">{TYPE_LABELS.EV_CHARGER}</span>
-          <span className="text-sm font-medium text-white tabular-nums">
-            {EV_CHARGER_COUNT}대 (양방향 {EV_V2G_COUNT}대)
-          </span>
-        </div>
-      )}
 
       {/* 계약 사업장 */}
       <div className="space-y-2">
