@@ -8,18 +8,38 @@
  */
 
 export { DX_SENSORS, type DxSensor } from '@/data/sensors';
-import { DX_SENSORS } from '@/data/sensors';
+import { DX_SENSORS, type DxSensor } from '@/data/sensors';
+import { useTradingPocStore } from '@/stores/useTradingPocStore';
+/** 새 계약 발전소의 센서 MAC 앞머리 — 시뮬레이션 값이 나오는 센서(mocks/poc/dxFixtures) */
+export const SIM_MAC_PREFIX = 'SIM:';
+/**
+ * 지금 있는 센서 전부 — 센서 표(data/sensors) + 화면에서 새로 승인된 계약의 발전소마다 센서 1대(= 인버터 1대).
+ * 새 발전소는 실제 센서가 없어 예지보전 · 안전이 비었는데, 샘플 특성 셋을 돌려 써서 값이 나오게 한다(2026-12-01 사용자).
+ * 표에 센서가 있는 발전소(시드)는 그대로 — 계약에서 만들지 않는다
+ */
+export function allDxSensors(): DxSensor[] {
+  const seeded = new Set(DX_SENSORS.map((s) => s.plantId));
+  const seen = new Set<number>();
+  const made: DxSensor[] = [];
+  for (const c of useTradingPocStore.getState().contracts) {
+    if (c.status !== 'ACTIVE' || c.plantId == null || seeded.has(c.plantId) || seen.has(c.plantId)) continue;
+    seen.add(c.plantId);
+    made.push({ plantId: c.plantId, plantCode: c.plantId, deviceName: c.plantName || c.consumerCompanyName, clientId: `USG_N${c.plantId}`, mac: `${SIM_MAC_PREFIX}${c.plantId}:01` });
+  }
+  return made.length ? [...DX_SENSORS, ...made] : DX_SENSORS;
+}
 /** 그 발전소(회사)의 DX 발전소 코드들 */
-export const dxCodesOf = (plantId: number) => [...new Set(DX_SENSORS.filter((s) => s.plantId === plantId).map((s) => s.plantCode))];
-export const dxSensorsOf = (plantId: number) => DX_SENSORS.filter((s) => s.plantId === plantId);
+export const dxCodesOf = (plantId: number) => [...new Set(allDxSensors().filter((s) => s.plantId === plantId).map((s) => s.plantCode))];
+export const dxSensorsOf = (plantId: number) => allDxSensors().filter((s) => s.plantId === plantId);
 /** 화면 · 알림에 쓰는 센서 이름 — 센서 = 인버터 1:1 이라 '인버터 #1'(그 발전소 안에서 장비 이름 번호 순, 2026-11-23 사용자). 장비 이름(한일튜브1)은 연계용 */
 export const dxSensorLabel = (mac: string) => {
-  const s = DX_SENSORS.find((x) => x.mac === mac);
+  const all = allDxSensors();
+  const s = all.find((x) => x.mac === mac);
   if (!s) return '';
-  const order = DX_SENSORS.filter((x) => x.plantId === s.plantId).sort((a, b) => a.deviceName.localeCompare(b.deviceName, 'ko', { numeric: true }));
+  const order = all.filter((x) => x.plantId === s.plantId).sort((a, b) => a.deviceName.localeCompare(b.deviceName, 'ko', { numeric: true }));
   return `인버터 #${order.findIndex((x) => x.mac === mac) + 1}`;
 };
-export const hasDx = (plantId: number) => DX_SENSORS.some((s) => s.plantId === plantId);
+export const hasDx = (plantId: number) => allDxSensors().some((s) => s.plantId === plantId);
 
 /* ── 응답 형식 ── */
 export interface DxMeasurement {

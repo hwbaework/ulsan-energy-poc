@@ -39,8 +39,8 @@ export default function PredictivePage() {
   const plants = filterPlantsByOwnership(allPlants, myPlantMatcher).filter((p) => p.type === 'SOLAR');
   const latestQ = useDxLatestAll();
 
-  // 발전사업자는 본인 발전소만 보므로 목록을 건너뛰고 대시보드로 바로 진입한다
-  const directPlantId = persona === 'generator' && plants.length > 0 ? plants[0]!.plantId : null;
+  // 기업 계정은 발전소가 1개면 고를 게 없으니 목록 없이 바로 그 발전소로(발전소 상세와 같은 규칙). 전에는 PPA 기업만 그랬고 자가소비 기업은 목록에 머물렀다(2026-12-01)
+  const directPlantId = persona !== 'admin' && plants.length === 1 ? plants[0]!.plantId : null;
   useEffect(() => {
     if (directPlantId != null) router.replace(`/control/predictive/${directPlantId}`);
   }, [directPlantId, router]);

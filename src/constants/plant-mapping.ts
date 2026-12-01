@@ -34,3 +34,11 @@ export function getLaseeCoords(laseeId: number): { latitude: number; longitude: 
   const info = LASEE_PLANT_MAP[laseeId];
   return info ? { latitude: info.latitude, longitude: info.longitude } : null;
 }
+
+/**
+ * 새 계약으로 생긴 발전소의 번호 — 신청에 발전소가 없으면 계약에 90000 + 계약 번호를 준다(stores/useTradingPocStore).
+ * 발전소 상세 · 예지보전 · 안전의 주소가 이 번호를 받아야 해서(정적 export 라 미리 정해 둔 번호만 열린다) 자리 수를 정해 둔다(mocks/poc/staticIds).
+ */
+export const NEW_PLANT_ID_BASE = 90_000;
+/** 새 발전소 번호 자리 — 계약 번호 1~80 까지 */
+export const NEW_PLANT_SLOTS = 80;

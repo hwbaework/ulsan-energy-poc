@@ -5,9 +5,10 @@
  * 경우의 수: 정상 / 관찰(한일튜브3 — 전류 불평형) / 주의(용인금속03 — 누설전류) / 수신 끊김·갱신 지연(용인금속04).
  */
 import { registerMock } from './registry';
-import { DX_SENSORS, DX_SAFETY_MODEL, isDxTarget, kst, type DxFeature, type DxLatest, type DxRiskLevel, type DxSafety, type DxSensor } from '@/lib/dx';
+import { DX_SENSORS, DX_SAFETY_MODEL, SIM_MAC_PREFIX, allDxSensors, isDxTarget, kst, type DxFeature, type DxLatest, type DxRiskLevel, type DxSafety, type DxSensor } from '@/lib/dx';
 import { LASEE_PLANTS } from '@/constants/plant-mapping';
 import { DEMO_COMPANIES, demoCapacityKw } from '@/data/companies';
+import { useTradingPocStore } from '@/stores/useTradingPocStore';
 
 /** 결정적 난수 0~1 */
 const rnd = (a: number, b: number) => {
@@ -24,7 +25,15 @@ const sunAt = (ms: number) => {
 const RATED: Record<number, number> = Object.fromEntries(
   DEMO_COMPANIES.map((c) => [c.plantId, demoCapacityKw(c.id) / Math.max(1, DX_SENSORS.filter((s) => s.plantId === c.plantId).length)]),
 );
-const idx = (s: DxSensor) => DX_SENSORS.indexOf(s);
+/** 센서 순번 — 값의 흔들림 씨앗. 새 계약 발전소의 센서는 표 뒤에 이어진다 */
+const idx = (s: DxSensor) => allDxSensors().findIndex((x) => x.mac === s.mac);
+/** 센서 정격(kW) — 표에 없는 새 계약 발전소는 그 계약 용량(센서 1대) */
+const ratedOf = (s: DxSensor) =>
+  RATED[s.plantId] ??
+  useTradingPocStore
+    .getState()
+    .contracts.filter((c) => c.status === 'ACTIVE' && c.plantId === s.plantId)
+    .reduce((a, c) => a + c.capacityKw, 0);
 
 /** 센서별 특성 — 관찰·주의·중단 경우를 하나씩 */
 const PROFILE: Record<string, { unbalance?: number; leakage?: number; health: number; staleMin?: number; risk?: { key: 'current' | 'leakage'; score: number } }> = {
@@ -41,13 +50,16 @@ const PROFILE: Record<string, { unbalance?: number; leakage?: number; health: nu
   한길: { health: 96.9 },
   건호이엔씨: { health: 97.3 },
 };
+/** 새 계약 발전소의 센서 — 실제 센서가 없어 정상 특성 셋을 발전소 번호로 돌려 쓴다(시드의 정상 센서 값: 한길 · 건호이엔씨 · 한일튜브2). 위험 · 경고 같은 경우는 넣지 않는다 */
+const SIM_PROFILES: (typeof PROFILE)[string][] = [PROFILE['한길']!, PROFILE['건호이엔씨']!, PROFILE['한일튜브2']!];
+const profileOf = (s: DxSensor) => PROFILE[s.deviceName] ?? (s.mac.startsWith(SIM_MAC_PREFIX) ? SIM_PROFILES[s.plantId % SIM_PROFILES.length]! : { health: 96 });
 
 function latestOf(s: DxSensor, now: number): DxLatest {
-  const p = PROFILE[s.deviceName] ?? { health: 96 };
+  const p = profileOf(s);
   const at = now - (p.staleMin ?? 0) * 60_000 - 20_000;
   const i = idx(s);
   const sun = sunAt(at);
-  const kw = (RATED[s.plantId] ?? 50) * 0.82 * sun * (0.94 + rnd(i, at / 60_000) * 0.08);
+  const kw = ratedOf(s) * 0.82 * sun * (0.94 + rnd(i, at / 60_000) * 0.08);
   const amp = sun > 0 ? (kw * 1000) / (Math.sqrt(3) * 380 * 0.97) : 0;
   const ub = p.unbalance ?? 0.9 + rnd(i, 3) * 1.1;
   const r = (v: number, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
@@ -90,7 +102,7 @@ function latestOf(s: DxSensor, now: number): DxLatest {
 /** 그 시각의 안전지수 — 관찰·주의 센서는 최근 몇 시간에 떨어진다 */
 function safetyAt(s: DxSensor, t: number, now: number): DxSafety {
   const i = idx(s);
-  const p = PROFILE[s.deviceName] ?? { health: 96 };
+  const p = profileOf(s);
   const hoursAgo = (now - t) / 3600_000;
   const wave = Math.sin(t / 2_700_000 + i) * 0.9 + (rnd(i, Math.floor(t / 300_000)) - 0.5) * 0.6;
   // 위험점수는 소수 1자리(문서 5.4 응답 예시 8.6 · 2.1, 2026-11-03 사용자)
@@ -120,7 +132,7 @@ function safetyAt(s: DxSensor, t: number, now: number): DxSafety {
   return {
     sourceType: 'DX_SAFETY',
     plantCode: s.plantCode,
-    plantName: `울산 ${plant?.name ?? ''}${s.plantId === 17511 ? (s.plantCode === 17511 ? '1' : '2') : ''}`,
+    plantName: `울산 ${plant?.name ?? s.deviceName}${s.plantId === 17511 ? (s.plantCode === 17511 ? '1' : '2') : ''}`,
     clientId: s.clientId,
     macAddress: s.mac,
     windowStartedAt: kst(ws),
@@ -137,7 +149,7 @@ function safetyAt(s: DxSensor, t: number, now: number): DxSafety {
 
 // 실제 API 처럼 연계 대상 9대만 돌려준다(아직 목록에 없는 한길 · 건호이엔씨는 응답 없음 → 미수신)
 const pick = (codes: string | null, mac: string | null) =>
-  DX_SENSORS.filter(
+  allDxSensors().filter(
     (s) => isDxTarget(s.mac) && (!codes || codes.split(',').map(Number).includes(s.plantCode)) && (!mac || s.mac === mac),
   );
 
@@ -151,7 +163,7 @@ registerMock(/^\/external\/dx\/safety\/latest$/, ({ query }) => {
   const now = Date.now();
   return {
     items: pick(query.get('plantCode'), query.get('macAddress')).map((s) => {
-      const late = PROFILE[s.deviceName]?.staleMin ?? 0;
+      const late = profileOf(s).staleMin ?? 0;
       return safetyAt(s, now - 600_000 - late * 60_000, now);
     }),
   };
@@ -162,7 +174,7 @@ registerMock(/^\/external\/dx\/safety\/history$/, ({ query }) => {
   const hours = Number(query.get('hours') ?? 24);
   const items: DxSafety[] = [];
   for (const s of pick(query.get('plantCode'), query.get('macAddress'))) {
-    const late = (PROFILE[s.deviceName]?.staleMin ?? 0) * 60_000;
+    const late = (profileOf(s).staleMin ?? 0) * 60_000;
     for (let t = now - hours * 3600_000; t <= now - 600_000 - late; t += 300_000) items.push(safetyAt(s, t, now));
   }
   return { items };
@@ -171,9 +183,9 @@ registerMock(/^\/external\/dx\/safety\/history$/, ({ query }) => {
 /** 그 5분 구간의 특징값(API-005) — 최신 측정과 같은 식(온도 · 고조파 포함) */
 function featureAt(s: DxSensor, t: number): DxFeature {
   const i = idx(s);
-  const p = PROFILE[s.deviceName] ?? { health: 96 };
+  const p = profileOf(s);
   const sun = sunAt(t);
-  const kw = (RATED[s.plantId] ?? 50) * 0.82 * sun * (0.94 + rnd(i, t / 300_000) * 0.08);
+  const kw = ratedOf(s) * 0.82 * sun * (0.94 + rnd(i, t / 300_000) * 0.08);
   const amp = sun > 0 ? (kw * 1000) / (Math.sqrt(3) * 380 * 0.97) : 0;
   const ub = p.unbalance ?? 0.9 + rnd(i, 3) * 1.1;
   const r = (v: number, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
@@ -200,7 +212,7 @@ registerMock(/^\/external\/dx\/predictive\/features\/history$/, ({ query }) => {
   const hours = Number(query.get('hours') ?? 24);
   const items: DxFeature[] = [];
   for (const s of pick(query.get('plantCode'), query.get('macAddress'))) {
-    const late = (PROFILE[s.deviceName]?.staleMin ?? 0) * 60_000;
+    const late = (profileOf(s).staleMin ?? 0) * 60_000;
     const start = Math.floor((now - hours * 3600_000) / 300_000) * 300_000;
     for (let t = start; t <= now - 300_000 - late; t += 300_000) items.push(featureAt(s, t));
   }

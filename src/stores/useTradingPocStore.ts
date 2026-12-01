@@ -5,6 +5,7 @@
  *
  * 정적 export 라 서버에서는 시드 그대로, 브라우저에서 useHydrateTradingPoc() 가 저장본을 올린다.
  */
+import { NEW_PLANT_ID_BASE } from '@/constants/plant-mapping';
 import { create } from 'zustand';
 import { JOINED_ONLY_COMPANY, KW, demoCompany } from '@/data/companies';
 import { isDocMode } from '@/lib/demo-mode';
@@ -36,8 +37,6 @@ export const SEED_VERSION = 123; // 123 — 2026-11-30 미포테크 · 계약 �
 
 /** 연간 O&M(원/년) — 설비 용량 × 설치 단가 × 비율(%). 시드의 O&M 금액은 모두 이 식으로(용량을 바꾸면 같이 바뀐다) */
 const SEED_INSTALL_UNIT = 1_350_000;
-/** 화면에서 새로 승인된 계약의 발전소 번호 — 시드 발전소(175xx · 176xx)와 겹치지 않게 */
-const NEW_PLANT_ID_BASE = 90_000;
 const om = (capacityKw: number, pct: number) => Math.round((capacityKw * SEED_INSTALL_UNIT * pct) / 100);
 const won = (v: number) => `₩${v.toLocaleString('ko-KR')}`;
 
