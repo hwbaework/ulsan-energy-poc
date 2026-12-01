@@ -173,20 +173,59 @@ function kwhSince(capacityKw: number, plantId: number, sinceIso: string): number
   return Math.round(sum);
 }
 /** 지금 있는 발전소 전부 — 시드 + 새 계약 */
-const allPlants = (): LaseeMonitoringPlant[] => [...PLANTS, ...contractPlants()];
+/** 지금 이 시각의 출력(kW) — 발전 이력과 같은 식의 지금 시간 값 */
+function nowOutputKw(capacityKw: number, plantId: number): number {
+  const kst = new Date(Date.now() + 9 * 3600_000);
+  return plantHourlyKw(capacityKw, plantId, kst.toISOString().slice(0, 10))[kst.getUTCHours()] ?? 0;
+}
+/**
+ * 지금 값으로 — 현재 출력 · 금일 발전량 · 인버터 출력은 부를 때마다 다시 계산한다.
+ * 전에는 현재 출력이 '용량 × 고정 비율'이라 밤에도 값이 있고 발전량과 따로 놀았고, 금일 발전량은 화면을 처음 연 시각에 멈춰 있었다(2026-12-01)
+ */
+function live(p: LaseeMonitoringPlant): LaseeMonitoringPlant {
+  const now = new Date();
+  if (p.type === 'FUEL_CELL') return { ...p, currentOutput: Math.round(fuelCellAt(now).reduce((a, u) => a + u.powerKw, 0)), dailyEnergy: fuelCellTodayKwh(now) };
+  if (p.type === 'ORC') return { ...p, currentOutput: Math.round(orcAt(now).grossKw), dailyEnergy: orcTodayKwh(now).gross };
+  if (p.type !== 'SOLAR') return p;
+  const out = p.status === 'MAINTENANCE' ? 0 : nowOutputKw(p.capacity, p.plantId);
+  const today = todaySoFarKwh(p.capacity, p.plantId);
+  const n = Math.max(1, p.inverters?.length ?? 1);
+  const power = Math.round(out / n);
+  return {
+    ...p,
+    currentOutput: out,
+    dailyEnergy: today,
+    inverters: p.inverters?.map((inv) => ({
+      ...inv,
+      dc: { ...inv.dc, power, current: Math.round((power * 1000) / 612) },
+      ac: { ...inv.ac, power },
+      dailyEnergy: Math.round(today / n),
+    })),
+  };
+}
+const allPlants = (): LaseeMonitoringPlant[] => [...PLANTS, ...contractPlants()].map(live);
 
 registerMock(/^\/monitoring\/map\/plants$/, () => allPlants());
 // 발전 이력 — 발전량 식은 src/lib/generation.ts 한 곳(청구서 · 데이터 마켓 · 온실가스도 같은 값을 쓴다)
 registerMock(/^\/monitoring\/plants\/(\d+)\/history$/, ({ match, query }) => {
   const id = Number(match[1]);
   const plant = allPlants().find((p) => p.plantId === id) ?? PLANTS[0]!;
-  const from = new Date(query.get('from') ?? '2026-09-15');
-  const to = new Date(query.get('to') ?? '2026-09-15');
+  // 날짜는 앞 10글자(YYYY-MM-DD)만 읽어 그 날짜 그대로 센다 — 시각이 붙은 값('2026-12-01T00:00:00')을 그대로 Date 로 만들면
+  // 한국 시각이 UTC 로 바뀌며 하루 앞(11-30)부터 세어, 금월 발전량에 전날 하루치가 섞였다(2026-12-01)
+  const dayOf = (v: string | null) => new Date(`${(v ?? '2026-09-15').slice(0, 10)}T00:00:00Z`);
+  const from = dayOf(query.get('from'));
+  const to = dayOf(query.get('to'));
   const points: { time: string; dcPower: number; acPower: number; dailyEnergy: number }[] = [];
-  for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
+  // 아직 오지 않은 시간은 이력에 없다 — 금일은 지금 시각까지만(전에는 금일 24시간이 다 들어가 금월 발전량이 금일 발전량보다 컸다, 2026-12-01)
+  const kstNow = new Date(Date.now() + 9 * 3600_000);
+  const todayStr = kstNow.toISOString().slice(0, 10);
+  const hourNow = kstNow.getUTCHours();
+  for (let d = new Date(from); d <= to; d.setUTCDate(d.getUTCDate() + 1)) {
     const dateStr = d.toISOString().slice(0, 10);
+    if (dateStr > todayStr) break;
     let energy = 0;
     plantHourlyKw(plant.capacity, id, dateStr).forEach((ac, h) => {
+      if (dateStr === todayStr && h > hourNow) return;
       energy += ac;
       points.push({
         time: `${dateStr}T${String(h).padStart(2, '0')}:00:00`,

@@ -308,7 +308,7 @@ export function avgSaveUnit(plan: Plan, table: TariffTable = TARIFF_TABLE_SEED, 
 /** 사업 검토서 번호 — SR-연도-일련번호 */
 export const reviewNo = (id: number, createdAt: string) => `SR-${createdAt.slice(0, 4)}-${String(id).padStart(4, '0')}`;
 /** 월별 1차년 발전량 [kWh] — 연간 = cap×avgH×365, 월별은 일조시간 비중 배분 */
-/** 자가소비 사업비 — 화면에는 안 보인다(설치단가 · 국비 없음, 2026-10-12). 원본 J-curve 계산이 도는 데만 쓰고 전액 기업 부담 */
+/** 자가소비 사업비 — 입력 칸은 없지만(2026-10-12) 결과의 투자 회수 곡선이 이 금액에서 시작한다(2026-11-25 다시 넣음). 설치용량 × 설치 단가(data/energy-settings INSTALL_UNIT_PRICE), 전액 기업 부담 */
 export function selfCost(i: SimInput) {
   const install = i.self.cap * (i.self.capexUnit ?? SELF_CAPEX_UNIT);
   const extra = i.self.extraCost ?? SELF_EXTRA_COST;
