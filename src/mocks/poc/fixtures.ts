@@ -96,8 +96,9 @@ function buildPlant(p: { laseeId: number; name: string }, idx: number, spec: Pla
   // 인버터 수 — 태양광은 DX 센서 수와 같게(센서 1개 = 인버터 1대: 한일튜브 · 용인금속 4대, 나머지 1대). 예지보전 · 안전 · 이상 감지의 '인버터 #n'과 같은 번호(2026-11-30 사용자).
   // 연료전지 · ORC 는 센서가 없어 예전처럼 2대
   const sensorCount = DX_SENSORS.filter((s) => s.plantId === p.laseeId).length;
-  const invCount = spec.type === 'SOLAR' ? Math.max(1, sensorCount) : 2;
-  const invCap = Math.round((spec.capacity / invCount) * 100) / 100;
+  // EV 충전설비는 발전 설비가 아니라 인버터가 없다(충전기는 lib/ev-chargers)
+  const invCount = spec.type === 'SOLAR' ? Math.max(1, sensorCount) : spec.type === 'EV_CHARGER' ? 0 : 2;
+  const invCap = invCount ? Math.round((spec.capacity / invCount) * 100) / 100 : 0;
   const invNumbers = Array.from({ length: invCount }, (_, i) => i + 1);
   // 금일 발전량 — 발전 이력(lib/generation)의 오늘 지금까지 합. 카드와 그래프가 같은 값(따로 두던 '용량 × 3.1' 뺌, 2026-11-30)
   const todayKwh = spec.type === 'SOLAR' ? todaySoFarKwh(spec.capacity, p.laseeId) : 0;
@@ -120,7 +121,7 @@ function buildPlant(p: { laseeId: number; name: string }, idx: number, spec: Pla
       rtuConnection: spec.status === 'MAINTENANCE' ? 'ERROR' : 'NORMAL',
       inverterConnections: invNumbers.map((n) => ({ number: n, state: n === invCount && spec.status === 'WARNING' ? ('ERROR' as const) : ('NORMAL' as const) })),
     },
-    inverters: invNumbers.map((n) => inverter(n, invCap, ratio, Math.round(todayKwh / invCount))),
+    inverters: invNumbers.map((n) => inverter(n, invCap, ratio, Math.round(todayKwh / Math.max(1, invCount)))),
   };
 }
 

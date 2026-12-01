@@ -94,11 +94,13 @@ export const SOURCE: Record<EnergySource, SourceSpec> = {
   // ORC 는 바이올렛: 태양광(노랑)·연료전지(파랑)·이상감지(빨강)·정상(초록) 어느 것과도 겹치지 않는 색. 핀 SVG 색도 같이 맞춘다.
   ORC: { label: 'ORC', color: COLOR.violet, barClass: 'bg-violet-500', icon: Flame, markerUrl: '/assets/icon/icon_zoom_out_orc.svg' },
   FUEL_CELL: { label: '연료전지', color: COLOR.blue, barClass: 'bg-blue-500', icon: BatteryCharging, markerUrl: '/assets/icon/icon_zoom_out_fuel_cell.svg' },
-  // EV 충전설비 — 발전원이 아니다. 좌표가 없어 지도에 핀을 찍지 않으므로 핀 그림은 따로 없다(연료전지 것을 자리만 채운다)
-  EV_CHARGER: { label: 'EV 충전설비', color: COLOR.cyan, barClass: 'bg-cyan-500', icon: PlugZap, markerUrl: '/assets/icon/icon_zoom_out_fuel_cell.svg' },
+  // EV 충전설비 — 발전원이 아니다(충전 설비). 지도에는 한 곳에 핀 하나(충전기 6대)
+  EV_CHARGER: { label: 'EV 충전설비', color: COLOR.cyan, barClass: 'bg-cyan-500', icon: PlugZap, markerUrl: '/assets/icon/icon_zoom_out_ev.svg' },
 };
 /** 발전원 — 발전원별 설비 용량 · 지도 칩 · 발전원 필터에 쓰는 순서. EV 충전설비는 발전원이 아니라 여기에 없다 */
 export const SOURCE_ORDER: EnergySource[] = ['SOLAR', 'ORC', 'FUEL_CELL'];
+/** 지도에 핀으로 보이는 설비 — 발전원 + EV 충전설비. 관제 홈의 칩(보이기 / 숨기기)에 쓴다 */
+export const FACILITY_ORDER: EnergySource[] = [...SOURCE_ORDER, 'EV_CHARGER'];
 
 export function sourceOf(type: string): SourceSpec {
   return SOURCE[type as EnergySource] ?? { label: type, color: COLOR.accent, barClass: 'bg-slate-500', icon: Zap, markerUrl: SOURCE.SOLAR.markerUrl };

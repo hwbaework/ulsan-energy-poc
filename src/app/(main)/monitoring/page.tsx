@@ -40,7 +40,8 @@ function contractRowsOf(plant: MonitoringPlant): ContractRow[] {
 }
 import { cn } from '@/lib/utils';
 import type { MonitoringPlant, EnergySource, PlantStatus } from '@/types/monitoring';
-import { SOURCE, SOURCE_ORDER } from '@/lib/design';
+import { FACILITY_ORDER, SOURCE, SOURCE_ORDER } from '@/lib/design';
+import { EV_CHARGER_COUNT, EV_KIND_LABEL, EV_STATE_LABEL, EV_V2G_COUNT, evChargersAt } from '@/lib/ev-chargers';
 import { sunTimes } from '@/lib/sun-times';
 import { useWeatherNow, windDirName } from '@/lib/weather-now';
 import { Zap, ChevronRight, Wifi, WifiOff, Radio, Thermometer, Wind, Sunrise, Sunset, Eye, EyeOff } from 'lucide-react';
@@ -55,7 +56,7 @@ const TYPE_MARKER_ICONS: Record<EnergySource, string> = {
   SOLAR: '/assets/icon/icon_zoom_out_sun.svg',
   ORC: '/assets/icon/icon_zoom_out_orc.svg',
   FUEL_CELL: '/assets/icon/icon_zoom_out_fuel_cell.svg',
-  EV_CHARGER: '/assets/icon/icon_zoom_out_fuel_cell.svg', // 좌표가 없어 핀을 찍지 않는다 — 자리만
+  EV_CHARGER: '/assets/icon/icon_zoom_out_ev.svg',
 };
 
 /** 이상감지 시 핀을 빨강으로 보이게 하는 필터. 각 핀 색(design.ts SOURCE.color)의 hue 를 0°(빨강)로 회전 — 핀 색이 바뀌면 같이 조정 */
@@ -63,7 +64,7 @@ const ANOMALY_PIN_FILTER: Record<EnergySource, string> = {
   SOLAR: 'hue-rotate(-38deg) saturate(1.4)', // #F59E0B (38°)
   ORC: 'hue-rotate(102deg) saturate(1.4)', // #8B5CF6 (258°)
   FUEL_CELL: 'hue-rotate(-217deg) saturate(1.4)', // #3B82F6 (217°)
-  EV_CHARGER: 'none',
+  EV_CHARGER: 'hue-rotate(-189deg) saturate(1.4)', // #06B6D4 (189°)
 };
 
 const TYPE_LABELS: Record<EnergySource, string> = {
@@ -267,7 +268,13 @@ function MarkerTooltip({ plant, position }: { plant: MonitoringPlant; position: 
           <span className="text-xs text-slate-400">{STATUS_LABELS_MAP[plant.status]}</span>
           <PpaOpBadge plantId={plant.plantId} compact />
         </div>
-        <div className="text-xs text-slate-300 mt-0.5 tabular-nums">{plant.currentOutput.toLocaleString()} kW</div>
+        <div className="text-xs text-slate-300 mt-0.5 tabular-nums">
+          {/* 목록 줄과 같은 값 — 발전 설비는 현재 출력 / 설비 용량, EV 충전설비는 대수 */}
+          {TYPE_LABELS[plant.type as EnergySource]} ·{' '}
+          {plant.type === 'EV_CHARGER'
+            ? `충전기 ${EV_CHARGER_COUNT}대 (양방향 ${EV_V2G_COUNT}대)`
+            : `${plant.currentOutput.toLocaleString()} / ${plant.capacity.toLocaleString()} kW`}
+        </div>
       </div>
     </div>
   );
@@ -291,6 +298,33 @@ function InverterCommRow({ plantId, normal, total }: { plantId: number; normal: 
           {normal}/{total} 정상
         </span>
       )}
+    </div>
+  );
+}
+
+/** EV 충전설비 — 선택 패널의 충전기 현황(대수 · 양방향 · 충전 중, 충전기마다 구분 · 상태) */
+function EvChargerSummary() {
+  const chargers = evChargersAt(new Date());
+  const charging = chargers.filter((c) => c.state === 'CHARGING').length;
+  return (
+    <div className="rounded-lg border border-accent/20 bg-surface-card p-3">
+      <p className="text-sm text-slate-300 mb-1.5">충전기</p>
+      <div className="flex items-baseline gap-2">
+        <span className="text-xl font-bold text-white tabular-nums">{EV_CHARGER_COUNT}대</span>
+        <span className="text-sm text-slate-400 tabular-nums">
+          양방향 {EV_V2G_COUNT}대, 일반 {EV_CHARGER_COUNT - EV_V2G_COUNT}대, 충전 중 {charging}대
+        </span>
+      </div>
+      <div className="mt-2 space-y-1.5">
+        {chargers.map((c) => (
+          <div key={c.no} className="flex items-center justify-between">
+            <span className="text-sm text-white">
+              충전기 #{c.no} <span className="text-slate-400">{EV_KIND_LABEL[c.kind]}</span>
+            </span>
+            <StatusPill tone={c.state === 'CHARGING' ? 'normal' : 'muted'} label={EV_STATE_LABEL[c.state]} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -347,8 +381,11 @@ function SidePanel({
           <p className="mt-0.5 text-sm text-slate-400">{plant.address}</p>
         </div>
 
+        {/* EV 충전설비 — 발전 설비가 아니라 출력 · 발전량 · 인버터가 없다. 충전기 현황을 보여 준다(lib/ev-chargers) */}
+        {plant.type === 'EV_CHARGER' && <EvChargerSummary />}
+
         {/* Output */}
-        <div className="rounded-lg border border-accent/20 bg-surface-card p-3">
+        {plant.type !== 'EV_CHARGER' && (<div className="rounded-lg border border-accent/20 bg-surface-card p-3">
           <p className="text-sm text-slate-300 mb-1.5">출력</p>
           {/* 상단 HUD '전체 출력'과 같은 표기: 값 kW + 설비 용량. 퍼센트 없음 */}
           <div className="flex items-baseline gap-2">
@@ -363,10 +400,10 @@ function SidePanel({
               plant.status === 'NORMAL' ? 'bg-emerald-500' : plant.status === 'WARNING' ? 'bg-amber-500' : 'bg-red-500',
             )}
           />
-        </div>
+        </div>)}
 
         {/* Daily generation */}
-        {shown.dailyEnergy != null && (
+        {plant.type !== 'EV_CHARGER' && shown.dailyEnergy != null && (
           <div className="rounded-lg border border-accent/20 bg-surface-card p-3">
             <p className="text-sm text-slate-300 mb-1.5">금일 발전량</p>
             <div className="flex items-baseline gap-2">
@@ -400,11 +437,11 @@ function SidePanel({
                   <StatusPill tone="danger" label="오류" />
                 )}
               </div>
-              <InverterCommRow
+              {plant.type !== 'EV_CHARGER' && <InverterCommRow
                 plantId={plant.plantId}
                 normal={plant.connectionStatus.inverterConnections.filter((c) => c.state === 'NORMAL').length}
                 total={plant.connectionStatus.inverterConnections.length}
-              />
+              />}
             </div>
           </div>
         )}
@@ -501,6 +538,17 @@ function SidePanel({
         </div>
       </div>
 
+      {/* EV 충전설비 — 발전원이 아니라 위 설비 용량 합계에 넣지 않고 대수만 따로 보여 준다(lib/ev-chargers) */}
+      {plants.some((p) => p.type === 'EV_CHARGER') && (
+        <div className="rounded-lg border border-accent/20 bg-surface-card p-3 flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: SOURCE.EV_CHARGER.color }} />
+          <span className="text-sm text-slate-300 flex-1">{TYPE_LABELS.EV_CHARGER}</span>
+          <span className="text-sm font-medium text-white tabular-nums">
+            {EV_CHARGER_COUNT}대 (양방향 {EV_V2G_COUNT}대)
+          </span>
+        </div>
+      )}
+
       {/* 계약 사업장 */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -547,20 +595,23 @@ function SidePanel({
                 <ChevronRight size={14} className="text-slate-500" />
               </div>
               <div className="text-sm text-slate-300 tabular-nums">
-                {row.currentOutput.toLocaleString()} / {row.capacity.toLocaleString()} kW
+                {plant.type === 'EV_CHARGER' ? `충전기 ${EV_CHARGER_COUNT}대 (양방향 ${EV_V2G_COUNT}대)` : `${row.currentOutput.toLocaleString()} / ${row.capacity.toLocaleString()} kW`}
               </div>
-              <ProgressBar
-                value={row.currentOutput}
-                max={row.capacity}
-                className="mt-1.5 h-1"
-                barClass={cn(
-                  plant.status === 'NORMAL'
-                    ? 'bg-emerald-500'
-                    : plant.status === 'WARNING'
-                      ? 'bg-amber-500'
-                      : 'bg-red-500',
-                )}
-              />
+              {/* EV 충전설비는 출력이 없어 막대를 그리지 않는다 */}
+              {plant.type !== 'EV_CHARGER' && (
+                <ProgressBar
+                  value={row.currentOutput}
+                  max={row.capacity}
+                  className="mt-1.5 h-1"
+                  barClass={cn(
+                    plant.status === 'NORMAL'
+                      ? 'bg-emerald-500'
+                      : plant.status === 'WARNING'
+                        ? 'bg-amber-500'
+                        : 'bg-red-500',
+                  )}
+                />
+              )}
             </button>
           );
         })}
@@ -755,7 +806,7 @@ function SourceChips({
 }) {
   return (
     <div className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#000C17]/95 p-1.5">
-      {SOURCE_ORDER.map((type) => {
+      {FACILITY_ORDER.map((type) => {
         const { label, color, icon: Icon } = SOURCE[type];
         const count = plants.filter((p) => (p.type as EnergySource) === type).length;
         const off = hidden.has(type);
