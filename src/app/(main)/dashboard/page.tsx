@@ -291,7 +291,9 @@ export default function DashboardPage() {
   );
   // 관리자: 발전소 발전·공급 · CO₂ 에서 기업(계약 발전소) 하나를 고른다 — 전체 계약, 한일튜브는 한일튜브(자가소비) · 한일튜브(PPA)로 나눠서
   //        (계약 유형 셀렉트를 제목 줄에 두지 않는다. 고르는 곳은 이 셀렉트 하나)
-  const companyContracts = isAdmin ? allContractPlants : pickedContracts;
+  // 관리자 대시보드는 계약 설비만 다룬다 — 위 네 칸이 계약 설비의 합이라, 계약 없는 설비(연료전지 · ORC · EV 충전설비)는 여기서 고르지 않는다.
+  // 그 설비는 관제 홈 · 발전소 상세에서 보고, 그 기업 계정의 대시보드에서 본다(2026-12-01 사용자. 전에는 선택지에 있어 PPA 단가를 곱한 금액 · 태양광 예상 곡선이 나왔다)
+  const companyContracts = useMemo(() => (isAdmin ? allContractPlants.filter((p) => p.contractKind) : pickedContracts), [isAdmin, allContractPlants, pickedContracts]);
   const [selectedCompanyKey, setSelectedCompanyKey] = useState('');
   const selectedCompany = useMemo(
     () => companyContracts.find((p) => p.key === selectedCompanyKey) ?? companyContracts[0],
@@ -737,8 +739,8 @@ export default function DashboardPage() {
             <div className="px-5 py-4">
               {/* 관리자 — 고른 회사(고른 계약): 설비 용량 | 발전량(초록) | 금액. 기간은 시간(금일) · 일(금월) · 월(금년) */}
               {/* 관리자 — 고른 계약. PPA: 설비 용량 | 기간 발전량 | 기간 금액(SPC 가 받는 요금)
-                  자가소비: 금액 없음(기업이 쓴 만큼 아낀 것, 내는 곳이 없다) — 설비 용량 | 기간 발전량. 기간은 시간 · 일 · 월 선택을 따른다 */}
-              {(isAdmin || combo) && selectedCompany && selectedCompany.contractKind === 'SELF_CONSUMPTION' && (
+                  자가소비 · 계약 없는 설비(연료전지 · ORC): 금액 없음(내는 곳이 없다 — 전에는 연료전지에 PPA 단가를 곱한 금액이 나왔다, 2026-12-01) — 설비 용량 | 기간 발전량. 기간은 시간 · 일 · 월 선택을 따른다 */}
+              {(isAdmin || combo) && selectedCompany && selectedCompany.contractKind !== 'ONSITE' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                   <div className="rounded-lg bg-white/[0.03] ring-1 ring-white/[0.06] p-3">
                     <p className="text-sm text-slate-300">설비 용량</p>
@@ -750,7 +752,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
               )}
-              {(isAdmin || combo) && selectedCompany && selectedCompany.contractKind !== 'SELF_CONSUMPTION' && (
+              {(isAdmin || combo) && selectedCompany && selectedCompany.contractKind === 'ONSITE' && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
                   <div className="rounded-lg bg-white/[0.03] ring-1 ring-white/[0.06] p-3">
                     <p className="text-sm text-slate-300">설비 용량</p>
