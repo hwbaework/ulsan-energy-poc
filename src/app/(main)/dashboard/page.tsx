@@ -682,10 +682,10 @@ export default function DashboardPage() {
                   )}
                 </div>
                 <p className="mt-0.5 text-xs text-slate-400">
-                  {/* 부제는 실제로 보이는 기간 그대로 — 고른 날 · 고른 달(1일~말일) · 고른 해(1~12월). '최근 30일 · 최근 12개월'은 틀린 글자였다(2026-11-24 사용자). CO₂ 저감량 카드와 같은 꼴 */}
-                  {genCtl.tu === 'hour' && `${genCtl.date} 시간대별 발전량 (kW)`}
-                  {genCtl.tu === 'day' && `${genCtl.month} 일별 발전량 (kWh)`}
-                  {genCtl.tu === 'month' && `${genCtl.year} 월별 발전량 (kWh)`}
+                  {/* 부제는 무엇을 그렸는지와 단위만 — 날짜는 오른쪽 기간 선택에 있어 다시 적지 않는다(2026-12-01 사용자: 가장 통용되는 꼴로). 전에는 고른 날 · 고른 달(1일~말일) · 고른 해(1~12월). '최근 30일 · 최근 12개월'은 틀린 글자였다(2026-11-24 사용자). CO₂ 저감량 카드와 같은 꼴 */}
+                  {genCtl.tu === 'hour' && '시간대별 발전량 (kW)'}
+                  {genCtl.tu === 'day' && '일별 발전량 (kWh)'}
+                  {genCtl.tu === 'month' && '월별 발전량 (kWh)'}
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -957,7 +957,7 @@ export default function DashboardPage() {
               <div>
                 <h3 className="text-md font-semibold text-white">{isAdmin && co2Company ? `${co2Company.displayName} CO₂ 저감량` : 'CO₂ 저감량'}</h3>
                 <p className="mt-0.5 text-xs text-slate-400">
-                  {co2Unit === 'day' ? `${co2Year}-${String(co2Month).padStart(2, '0')} 일별 CO₂ 저감 (tCO₂)` : `${co2Year} 월별 CO₂ 저감 (tCO₂)`}
+                  {co2Unit === 'day' ? '일별 CO₂ 저감 (tCO₂)' : '월별 CO₂ 저감 (tCO₂)'}
                 </p>
               </div>
               <div className="flex rounded-md bg-white/[0.04] p-0.5 ring-1 ring-white/[0.06]">
