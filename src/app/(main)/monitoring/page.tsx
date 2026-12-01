@@ -515,7 +515,8 @@ function SidePanel({
 
       {/* 발전원별 설비 용량 */}
       <div className="rounded-lg border border-accent/20 bg-surface-card p-3">
-        <p className="text-sm text-slate-300 mb-2">발전원별 설비 용량 · 합계 {(totalCapacity / 1000).toFixed(2)} MW</p>
+        {/* 합계는 적지 않는다 — 총 설비 용량은 계약 합(위 설비 용량 1,004.96 kW)이고, 여기 합계는 계약 없는 연료전지 · ORC 까지 더한 값이라 숫자가 둘이었다(2026-12-01 사용자) */}
+        <p className="text-sm text-slate-300 mb-2">발전원별 설비 용량</p>
         <div className="space-y-2">
           {SOURCE_ORDER.map((source) => {
             const cap = sourceCapacity[source];
