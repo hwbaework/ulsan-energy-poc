@@ -52,12 +52,12 @@ export function hasEverContracted(contracts: Contract[], companyId: number | nul
 
 /**
  * 설비만 있는 기업 — 태양광 계약 없이 통합관제 설비(연료전지 · ORC · EV 충전설비)만 가진 기업(data/companies FACILITY_COMPANIES).
- * 통합관제의 대시보드 · 예지보전 · 안전 · 보고서는 태양광 발전량 식과 DX 센서로 그리는 화면이라 이 설비들에는 맞지 않는다
- * (연료전지 계정에 '금월 8.89 MWh · 금일 535,013 kWh' 같은 값이 나왔다, 2026-12-01). 그래서 닫고, 통합관제의 처음 화면을 자기 설비 상세로 한다.
+ * 대시보드는 다른 기업과 똑같이 연다(2026-12-01 사용자) — 발전 이력이 발전원마다 자기 식으로 나온다(mocks/poc/fixtures hourlyKwOf).
+ * 예지보전 · 안전 · 보고서는 DX 센서 · 태양광 식으로 그리는 화면이라 이 설비들에는 맞지 않아 닫는다. 통합관제의 처음 화면은 자기 설비 상세.
  * 태양광 계약이 생기면(승인) 다른 기업과 같이 전부 열린다.
  */
 export const FACILITY_ONLY_HOME = '/monitoring/plant';
-const FACILITY_ONLY_BLOCKED = ['/dashboard', '/control/predictive', '/control/safety', '/monitoring/reports'];
+const FACILITY_ONLY_BLOCKED = ['/control/predictive', '/control/safety', '/monitoring/reports'];
 export const isFacilityOnlyBlocked = (pathname: string) => FACILITY_ONLY_BLOCKED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 export function isFacilityOnly(contracts: Contract[], companyId: number | null | undefined): boolean {
   if (facilityPlantOf(companyId) === undefined) return false;

@@ -16,6 +16,7 @@
 | `accounts.ts` | 정산 계좌 | 관리 › 기업 정보 › 정산 계좌 |
 | `test-accounts.ts` | 테스트 계정 일곱 개 — 무엇을 보는 계정인지 · 기업 · 계정 유형 · 이메일 | 로그인(Alt + 1) |
 | `documents.ts` | 문서 목록 — 화면이 보여 주는 예시 문서(실제 문서 / 제작 샘플)의 한글 이름 · 위치 · 출처 · 쓰는 화면, 코드가 만드는 문서 | 카본 마켓, 문서 관리, 교육, 기업 정보 |
+| `trading.ts` | 전력거래 시드 — 계약 · 거래 신청 · 변경 · 해지의 처음 값(운영용 / 화면설계서용으로 고르는 것은 스토어) | RE100 › 전력거래, 청구서, 대시보드 |
 
 ## 규칙
 
@@ -28,8 +29,6 @@
 
 | 무엇 | 지금 있는 곳 |
 |---|---|
-| 전력거래 계약 · 신청 · 변경 · 해지 시드 | `src/stores/useTradingPocStore.ts` |
-| 로그인 테스트 계정 | `src/stores/useAuthStore.ts` |
 | 이상 감지 · 알림 샘플 | `src/mocks/poc/fixtures.ts` |
 | 전기안전지수 · 센서 값 | `src/mocks/poc/dxFixtures.ts` |
 | 공휴일 | `src/lib/op-calendar.ts` |

@@ -173,7 +173,19 @@ function kwhSince(capacityKw: number, plantId: number, sinceIso: string): number
   }
   return Math.round(sum);
 }
-/** 지금 있는 발전소 전부 — 시드 + 새 계약 */
+/**
+ * 그날의 시간별 출력(kW, 24칸) — 발전원마다 자기 식으로.
+ * 태양광은 lib/generation, 연료전지 · ORC 는 lib/heat-plants(그 시각의 값). EV 충전설비는 발전 설비가 아니라 0.
+ * 전에는 이력 · 예측이 발전원과 상관없이 태양광 식이라, 연료전지 대시보드가 낮에만 솟는 곡선에 금월 발전량이 금일보다 작았다(2026-12-01 사용자)
+ */
+function hourlyKwOf(p: Pick<LaseeMonitoringPlant, 'type' | 'capacity' | 'plantId'>, dateStr: string): number[] {
+  if (p.type === 'SOLAR') return plantHourlyKw(p.capacity, p.plantId, dateStr);
+  if (p.type !== 'FUEL_CELL' && p.type !== 'ORC') return Array.from({ length: 24 }, () => 0);
+  return Array.from({ length: 24 }, (_, h) => {
+    const t = new Date(`${dateStr}T${String(h).padStart(2, '0')}:00:00+09:00`);
+    return Math.round(p.type === 'ORC' ? orcAt(t).grossKw : fuelCellAt(t).reduce((a, u) => a + u.powerKw, 0));
+  });
+}
 /** 지금 이 시각의 출력(kW) — 발전 이력과 같은 식의 지금 시간 값 */
 function nowOutputKw(capacityKw: number, plantId: number): number {
   const kst = new Date(Date.now() + 9 * 3600_000);
@@ -225,7 +237,7 @@ registerMock(/^\/monitoring\/plants\/(\d+)\/history$/, ({ match, query }) => {
     const dateStr = d.toISOString().slice(0, 10);
     if (dateStr > todayStr) break;
     let energy = 0;
-    plantHourlyKw(plant.capacity, id, dateStr).forEach((ac, h) => {
+    hourlyKwOf(plant, dateStr).forEach((ac, h) => {
       if (dateStr === todayStr && h > hourNow) return;
       energy += ac;
       points.push({
@@ -259,7 +271,8 @@ registerMock(/^\/external\/dx\/forecast$/, ({ query }) => {
     const h = Number(k.slice(11, 13));
     const dayIdx = dayIndexOf(dateStr);
     const sun = Math.max(0, Math.sin(((h - 6) / 12) * Math.PI));
-    const p50 = Math.round(plant.capacity * 0.85 * sun * weatherFactor(dateStr, dayIdx, id) * 0.85 * 10) / 10;
+    // 태양광만 해 높이 · 날씨로 예측한다 — 연료전지 · ORC 는 그 시각의 운전 값 그대로
+    const p50 = plant.type === 'SOLAR' ? Math.round(plant.capacity * 0.85 * sun * weatherFactor(dateStr, dayIdx, id) * 0.85 * 10) / 10 : (hourlyKwOf(plant, dateStr)[h] ?? 0);
     return { start: k, p50, p10: Math.round(p50 * 0.72 * 10) / 10, p90: Math.round(Math.min(plant.capacity, p50 * 1.14) * 10) / 10, issuedAt: kstOf(issued), modelVersion: 'pv-forecast v2' };
   });
   return { items };

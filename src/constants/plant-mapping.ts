@@ -1,4 +1,4 @@
-import { DEMO_COMPANIES } from '@/data/companies';
+import { DEMO_COMPANIES, FACILITY_COMPANIES } from '@/data/companies';
 
 export interface LaseePlantInfo {
   laseeId: number;
@@ -17,12 +17,15 @@ const SOLAR_PLANTS: LaseePlantInfo[] = [...DEMO_COMPANIES]
   .sort((a, b) => a.plantId - b.plantId)
   .map((c) => ({ laseeId: c.plantId, name: c.name, latitude: c.latitude, longitude: c.longitude }));
 
+/** 설비만 있는 기업의 설비 이름 = 기업명(태양광 발전소와 같은 규칙, data/companies FACILITY_COMPANIES). 전에는 '연료전지' · 'ORC' 처럼 종류가 이름이라 종류 칩과 같은 글자가 두 번 나왔다(2026-12-01 사용자) */
+const facilityName = (plantId: number) => FACILITY_COMPANIES.find((c) => c.plantId === plantId)?.name ?? '';
+
 export const LASEE_PLANTS: LaseePlantInfo[] = [
   ...SOLAR_PLANTS,
-  { laseeId: 17601, name: '연료전지', latitude: 35.50376, longitude: 129.31617 }, // 남구 상개동 427-5 (근사)
-  { laseeId: 17602, name: 'ORC', latitude: 35.502657, longitude: 129.329262 }, // 남구 사평로 119 (근사)
+  { laseeId: 17601, name: facilityName(17601), latitude: 35.50376, longitude: 129.31617 }, // 남구 상개동 427-5 (근사)
+  { laseeId: 17602, name: facilityName(17602), latitude: 35.502657, longitude: 129.329262 }, // 남구 사평로 119 (근사)
   // 울산국가산단 통합안전관리센터 — **임의 좌표**(2026-12-01 사용자: 좌표는 임의로, 한 곳에 6대 설치하는 그림으로). 실제 위치를 받으면 바꾼다
-  { laseeId: 17603, name: 'EV 충전설비', latitude: 35.5093, longitude: 129.3368 },
+  { laseeId: 17603, name: facilityName(17603), latitude: 35.5093, longitude: 129.3368 },
 ];
 
 export const LASEE_PLANT_MAP: Record<number, LaseePlantInfo> = Object.fromEntries(

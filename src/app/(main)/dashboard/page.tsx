@@ -310,13 +310,9 @@ export default function DashboardPage() {
     });
   };
 
-  // 전년 · 금월 발전량 — 전년 · 금년 이력을 발전소마다 달별로 더한다(CO₂ 카드와 같은 조회 · 캐시)
-  const kpiYears = useMemo(() => [todayYear - 1, todayYear], [todayYear]);
+  // 금년 · 금월 발전량 — 금년 이력을 발전소마다 달별로 더한다(CO₂ 카드와 같은 조회 · 캐시)
+  const kpiYears = useMemo(() => [todayYear], [todayYear]);
   const kpiByPlant = usePlantsYearlyEnergy(scopedIds, kpiYears, todayStr);
-  // 전년 발전량 — 전년 1/1 ~ 12/31 합계(유형을 고른 화면은 그 계약 몫)
-  const lastYearKwh = multiKind
-    ? pickedContracts.reduce((a, p) => a + (kpiByPlant[p.plantId]?.[todayYear - 1]?.total ?? 0) * p.share, 0)
-    : scopedIds.reduce((a, id) => a + (kpiByPlant[id]?.[todayYear - 1]?.total ?? 0), 0);
   const monthNo = Number(todayStr.slice(5, 7));
   // 계약 유형을 고르는 화면은 고른 계약 몫(share)만, 그 밖은 설비 전체
   const kpiCapacity = multiKind ? pickedContracts.reduce((a, p) => a + p.capacity, 0) : plant.capacity;
@@ -358,6 +354,8 @@ export default function DashboardPage() {
   const kpiPlants = multiKind ? pickedContracts : allContractPlants;
   const todayKwh = kpiPlants.reduce((a, p) => a + kwhOf(p, 'today'), 0);
   const monthKwh = kpiPlants.reduce((a, p) => a + kwhOf(p, 'month'), 0);
+  // 금년 발전량 — 1/1 ~ 금일 지금까지. 위 카드는 설비 용량 · 금년 · 금월 · 금일 순이다(2026-12-01 사용자, 전에는 전년 발전량)
+  const thisYearKwh = kpiPlants.reduce((a, p) => a + kwhOf(p, 'year'), 0);
 
   // PPA 계약 단가 — 관리자 설정 › 에너지 설정 PPA_UNIT_PRICE (없으면 예전 기본값)
   const ppaUnitPrice = Number(energySettings?.PPA_UNIT_PRICE ?? 0) || 92.6;
@@ -365,8 +363,8 @@ export default function DashboardPage() {
   useHydrateTradingPoc();
   const tradeContracts = useTradingPocStore((s) => s.contracts);
   const ppaPriceOf = (plantId: number) => tradeContracts.find((c) => c.kind === 'ONSITE' && c.status === 'ACTIVE' && c.plantId === plantId)?.unitPrice || ppaUnitPrice;
-  // 카드는 계약 유형을 따른다 — 자가소비: 설비 용량 · 전년 · 금월 · 금일 발전량(전기사용자 대시보드와 같다)
-  //                         PPA · 관리자: 설비 용량 · 금월 · 금일 발전량 · 금일 금액
+  // 카드는 어느 계정이든 (총) 설비 용량 · 금년 발전량 · 금월 발전량 + 마지막 한 칸 — 매일 들어오지 않으니 금년 · 금월을 먼저 본다(2026-12-01 사용자)
+  // 마지막 칸: 자가소비 · 설비만 있는 기업 = 금일 발전량 / PPA · 관리자 = 금일 금액
   const viewKind: PlantContractKind | undefined = multiKind ? kindSel : kindChoices[0];
   // PPA 시간 보기 — 인버터 ON · OFF 를 그래프에 그리는 경우(숫자 시각 축)
   const ppaHour = genCtl.tu === 'hour' && (isAdmin ? selectedCompany?.contractKind === 'ONSITE' : viewKind === 'ONSITE');
@@ -644,7 +642,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* 카드 4개 — 자가소비 = 설비 용량 · 전년 · 금월 · 금일 발전량 / PPA = 설비 용량 · 금월 · 금일 발전량 · 금일 금액 / 관리자 PPA = 총 설비 용량(5개소 전체 계약 합) · 금년 · 금월 발전량 · 금일 금액('총'은 설비 용량만, 2026-11-23 사용자) */}
+          {/* 카드 4개 — 자가소비 = 설비 용량 · 금년 · 금월 · 금일 발전량 / PPA = 설비 용량 · 금년 · 금월 발전량 · 금일 금액 / 관리자 PPA = 총 설비 용량(5개소 전체 계약 합) · 금년 · 금월 발전량 · 금일 금액('총'은 설비 용량만, 2026-11-23 사용자) */}
           <StatsGrid columns={4}>
             {/* StatsGrid 는 자식 하나를 칸 하나로 감싼다 — Fragment 로 묶으면 한 칸에 몰리므로 배열로 */}
             {(combo
@@ -663,10 +661,9 @@ export default function DashboardPage() {
                 ]
               : [
                   <StatCard key="cap" label="설비 용량" value={fmtKw(kpiCapacity)} />,
-                  selfCards && <StatCard key="ly" label="전년 발전량" value={fmtKwh(lastYearKwh)} />,
+                  <StatCard key="y" label="금년 발전량" value={fmtKwh(thisYearKwh)} />,
                   <StatCard key="m" label="금월 발전량" value={fmtKwh(monthKwh)} />,
-                  <StatCard key="d" label="금일 발전량" value={fmtKwhDay(todayKwh)} />,
-                  !selfCards && <StatCard key="amt" label="금일 금액" value={fmtWon(todayAmount)} />,
+                  selfCards ? <StatCard key="d" label="금일 발전량" value={fmtKwhDay(todayKwh)} /> : <StatCard key="amt" label="금일 금액" value={fmtWon(todayAmount)} />,
                 ]
             ).filter(Boolean)}
           </StatsGrid>
