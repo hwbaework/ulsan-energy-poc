@@ -24,8 +24,8 @@ import { identityReady, requestIdentity } from '@/lib/portone-identity';
 import { DEMO_SHORTCUTS, useAltDigit } from '@/lib/demo-shortcuts';
 import { USER_SEED } from '@/data/members';
 
-/** Alt + 1 로 채우는 샘플 회원 — 한길의 기업 회원(테스트 계정 표에 있는 계정). 값은 회원 시드에서 가져온다 */
-const SAMPLE_MEMBER = USER_SEED.find((u) => u.email === 'choi@hangil.co.kr');
+/** Alt + 1 로 채우는 샘플 회원 — 한일튜브의 기업 회원(테스트 계정 표에 있는, 로그인되는 계정). 값은 회원 시드에서 가져온다 */
+const SAMPLE_MEMBER = USER_SEED.find((u) => u.email === 'kim@hanil.co.kr');
 
 type Tab = 'id' | 'password';
 

@@ -62,7 +62,8 @@ export const USER_SEED: MockUser[] = [
   // 관리자 소속 회원 — 관리자는 역할 하나(최고 관리자 따로 없음, 2026-11-24)
   { id: 7, email: 'manager@test.com', name: '정관리', phone: '010-1000-0007', status: 'ACTIVE', companyId: 1, companyName: '울산 에너지 플랫폼', roles: ['SYSTEM_ADMIN'], isActive: true, department: '운영팀', position: '대리', accountType: 'ADMIN', lastLoginAt: daysAgo(1), createdAt: daysAgo(200), updatedAt: daysAgo(1) },
   // 한길 기업 회원 — 기업 관리자(이수용)와 달리 운전 일정 · 결제 수단 · 정산 계좌는 보기만(2026-11-24)
-  { id: 8, email: 'choi@hangil.co.kr', name: '최한길', phone: '010-3000-0008', status: 'ACTIVE', companyId: 2, companyName: demoCompany(2).name, roles: ['COMPANY'], isActive: true, department: '시설관리팀', position: '사원', accountType: 'COMPANY_MEMBER', lastLoginAt: daysAgo(4), createdAt: daysAgo(60), updatedAt: daysAgo(4) },
+  // 한길의 기업 회원은 가입 승인 대기 — 한길 기업 관리자(이수용)가 설정 › 회원 관리의 가입 검토에서 승인해야 로그인된다(2026-12-02 사용자: 기업 관리자가 자기 기업 회원을 받는 경우)
+  { id: 8, email: 'choi@hangil.co.kr', name: '최한길', phone: '010-3000-0008', status: 'PENDING', companyId: 2, companyName: demoCompany(2).name, roles: ['COMPANY'], isActive: false, department: '시설관리팀', position: '사원', accountType: 'COMPANY_MEMBER', lastLoginAt: null, createdAt: daysAgo(1), updatedAt: daysAgo(1) },
   // 계약 없는 기업의 기업 관리자 — 가입 승인까지 끝났고 계약은 없다
   { id: 9, email: JOINED_ONLY_COMPANY.email, name: JOINED_ONLY_COMPANY.manager, phone: '010-8000-0009', status: 'ACTIVE', companyId: JOINED_ONLY_COMPANY.id, companyName: JOINED_ONLY_COMPANY.name, roles: ['COMPANY'], isActive: true, department: '관리부', position: '과장', accountType: 'COMPANY_ADMIN', lastLoginAt: null, createdAt: daysAgo(3), updatedAt: daysAgo(3) },
   // 미포테크의 기업 관리자 — PPA 계약만 있는 기업
