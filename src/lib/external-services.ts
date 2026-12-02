@@ -10,10 +10,13 @@
  * | 기상청 특보 | 재난 경보(scripts/toss-server.cjs · worker/index.js) | KMA_AUTH_KEY | 서버 · 워커에서 호출(주소는 그 두 파일에) |
  * | 기상청 방재기상관측(AWS) 매분자료 | 관제 홈 상단의 기온 · 풍향/풍속(lib/weather-now, scripts/toss-server.cjs /weather/now · worker/index.js /api/weather/now) | KMA_AUTH_KEY | 2026-12-01 활용신청 후 연결. 장생포 지점(898, 남구 매암동 — 산단에서 가장 가까운 AWS 지점, 약 3.3 km. 2026-12-01 지점정보 API stn_inf.php?inf=AWS 로 확인해 울산 152 에서 바꿈), 서버 · 워커가 10분 동안 같은 답을 쓴다(너무 자주 부르지 않게). 일출 · 일몰은 API 없이 계산(lib/sun-times) |
  * | 유스비 계좌실명조회 | 정산 계좌 예금주 확인(scripts/toss-server.cjs) | .env.local | 서버에서 호출 |
+ * | 포트원 본인인증 창 | 아이디 · 비밀번호 찾기 · 회원가입의 연락처(lib/portone-identity) | NEXT_PUBLIC_PORTONE_STORE_ID · NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY | 2026-12-02 연결. KG이니시스 통합인증 · **테스트 연동** 채널(계약 전 공용 테스트 상점). 인증 결과 조회(서버 · API Secret)는 아직 없다 — 창이 성공으로 끝났는지만 본다. 배포 빌드에도 두 변수가 있어야 창이 뜬다 |
  */
 export const EXTERNAL = {
   /** 카카오(다음) 우편번호 서비스 스크립트 — 안내: https://postcode.map.kakao.com/guide */
   kakaoPostcodeScript: 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js',
   /** 토스페이먼츠 결제창 SDK */
   tossPaymentsScript: 'https://js.tosspayments.com/v2/standard',
+  /** 포트원 V2 브라우저 SDK — 본인인증 창 */
+  portoneScript: 'https://cdn.portone.io/v2/browser-sdk.js',
 } as const;

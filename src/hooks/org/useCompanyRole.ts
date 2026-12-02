@@ -15,16 +15,25 @@ export function useIsCompanyAdmin(): boolean {
 }
 
 /**
- * 오른쪽 위 내 계정의 아이콘(로그인 버튼과 같은 것)과 이름 아랫줄 — 계정 유형 하나만: 관리자 / 기업 관리자 / 기업 회원.
+ * 오른쪽 위 내 계정의 아이콘(로그인 버튼과 같은 것)과 이름 아랫줄 — 계정 유형 하나만: 플랫폼 관리자 / 기업 관리자 / 기업 회원(2026-12-02 사용자, 전에는 '관리자').
  * 역할 이름(전기사용자 등)은 같이 쓰지 않는다 — 두 가지가 나란히 있으면 헷갈린다(2026-11-24 사용자)
  */
-export function useMyAccount(): { line: string; Icon: LucideIcon } {
+/** 지금 로그인한 사람의 계정 유형 — 역할 · 권한의 '내 역할'이 쓴다(역할 = 계정 유형, 2026-12-02 사용자) */
+export function useMyAccountType(): 'ADMIN' | 'COMPANY_ADMIN' | 'COMPANY_MEMBER' | null {
   const user = useAuthStore((s) => s.user);
   const { data } = useUsers({});
   const me = (data?.content ?? []).find((u) => u.email === user?.email) as { accountType?: string; roles?: string[] } | undefined;
   const codes = me?.roles ?? (user as { roles?: string[] } | null)?.roles ?? [];
-  if (me?.accountType === 'ADMIN' || codes.includes('SYSTEM_ADMIN')) return { line: '관리자', Icon: ACCOUNT_ICON.admin };
-  if (me?.accountType === 'COMPANY_ADMIN') return { line: '기업 관리자', Icon: ACCOUNT_ICON.companyAdmin };
-  if (me?.accountType === 'COMPANY_MEMBER') return { line: '기업 회원', Icon: ACCOUNT_ICON.companyMember };
+  if (me?.accountType === 'ADMIN' || codes.includes('SYSTEM_ADMIN')) return 'ADMIN';
+  if (me?.accountType === 'COMPANY_ADMIN') return 'COMPANY_ADMIN';
+  if (me?.accountType === 'COMPANY_MEMBER') return 'COMPANY_MEMBER';
+  return null;
+}
+
+export function useMyAccount(): { line: string; Icon: LucideIcon } {
+  const type = useMyAccountType();
+  if (type === 'ADMIN') return { line: '플랫폼 관리자', Icon: ACCOUNT_ICON.admin };
+  if (type === 'COMPANY_ADMIN') return { line: '기업 관리자', Icon: ACCOUNT_ICON.companyAdmin };
+  if (type === 'COMPANY_MEMBER') return { line: '기업 회원', Icon: ACCOUNT_ICON.companyMember };
   return { line: '', Icon: UserIcon };
 }

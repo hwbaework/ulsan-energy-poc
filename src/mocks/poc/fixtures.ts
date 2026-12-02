@@ -24,7 +24,7 @@ import { buildRe100Notifications } from './re100Notifications';
 import { useTradingPocStore } from '@/stores/useTradingPocStore';
 import { hasEverContracted, isPreContractPath } from '@/lib/pre-contract';
 import { FIELD_LABEL, useCompanyChangeStore } from '@/stores/useCompanyChangeStore';
-import { COMPANIES, USERS, canReadMenuPath } from './adminFixtures'; // 관리(ADMIN) 축 목업 + 역할별 메뉴 권한
+import { COMPANIES, USERS } from './adminFixtures'; // 관리(ADMIN) 축 목업
 import { FC_CAPACITY_KW, ORC_CAPACITY_KW, facilityHourlyKw, fuelCellAt, fuelCellTodayKwh, orcAt, orcTodayKwh } from '@/lib/heat-plants';
 
 const NOW = '2026-09-15T10:00:00';
@@ -541,7 +541,6 @@ const GENERATOR_BILLING: Record<string, { message: string; link: string }> = {
 const myNotifications = () => {
   const persona = getPersona(useAuthStore.getState().user);
   const account: NotifAccount = persona === 'admin' ? 'admin' : persona === 'generator' ? 'generator' : 'consumer';
-  const roles = useAuthStore.getState().user?.roles ?? [];
   // 관리자 쪽은 메뉴 권한 기준 — 관리자 소속이어도 그 화면의 메뉴 권한이 없는 회원은 받지 않는다(2026-11-16 사용자)
   // 기업 계정은 자기 기업 건만 — 로그인한 계정의 기업으로 본다(전에는 한길 · 한일튜브로 고정이라 다른 기업 계정에 한길 알림이 뜨고 자기 알림은 오지 않았다, 2026-11-30)
   const myCompanyId = useAuthStore.getState().user?.companyId;
@@ -554,9 +553,7 @@ const myNotifications = () => {
       return !WEATHER_KEYS.has(type) && typeof p === 'string' && isPreContractPath(p.split('?')[0]!);
     }
     if (WEATHER_KEYS.has(type)) return true; // 재난 경보는 이동할 화면이 없어도 발전소를 보는 회원 전체가 받는다
-    const path = notifPathOf(type, account);
-    if (path === null) return false;
-    return account !== 'admin' || canReadMenuPath(roles, path);
+    return notifPathOf(type, account) !== null;
   };
   // 1. 항목표 샘플 — 거래 · 변경 · 해지는 빼고(아래 2에서 데모 건마다), 발전사업자는 한일튜브 정산 쪽만.
   //    종류별 샘플 알림은 화면설계서용에만 — 운영용은 실제 데이터에서 생긴 알림(2 · 3)만 받는다(lib/demo-mode)

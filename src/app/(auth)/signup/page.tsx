@@ -6,7 +6,9 @@ import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { emailRule, newPasswordRule, phoneRule } from '@/lib/validation';
+import { FIND_MESSAGE, emailRule, formatPhone, newPasswordRule, phoneRule } from '@/lib/validation';
+import { identityReady, requestIdentity } from '@/lib/portone-identity';
+import { useToastStore } from '@/stores/useToastStore';
 import { signUp } from '@/api/auth/auth';
 import { AxiosError } from 'axios';
 import { Input } from '@/components/ui/Input';
@@ -74,6 +76,28 @@ const STEP4_FIELDS: (keyof SignupFormData)[] = ['termsService', 'termsPrivacy'];
 export default function SignupPage() {
   const [step, setStep] = useState<Step>(2);
   const [serverError, setServerError] = useState('');
+  // 연락처 본인인증 — 아이디 · 비밀번호 찾기와 같은 포트원 인증 창(lib/portone-identity, 테스트 연동). 2026-12-02 사용자: [본인인증]을 눌러 창을 띄워야 다음으로 넘어간다 — 테스트 연동이라 창에서 인증을 끝냈는지는 보지 않는다
+  const toast = useToastStore((s) => s.add);
+  const [idvBusy, setIdvBusy] = useState(false);
+  const [idvError, setIdvError] = useState('');
+  /** [본인인증]을 눌러 인증 창을 띄웠는지 — 연락처를 고치면 다시 눌러야 한다 */
+  const [idvTried, setIdvTried] = useState(false);
+  const verifyPhone = async () => {
+    const p = phoneRule.safeParse(getValues('phone'));
+    if (!p.success) return setIdvError(p.error.issues[0]?.message ?? '');
+    if (!identityReady()) return setIdvError(FIND_MESSAGE.notConnected);
+    setIdvError('');
+    setIdvBusy(true);
+    setIdvTried(true);
+    try {
+      await requestIdentity();
+    } catch {
+      /* 창을 닫았거나 실패해도 된 것으로 본다 */
+    } finally {
+      setIdvBusy(false);
+    }
+    toast('info', FIND_MESSAGE.verifyTest);
+  };
   const [submitting, setSubmitting] = useState(false);
   const [signupType] = useState<SignupType>('enterprise');
   // 사업자등록증 — 신규 기업은 필수. 관리자가 검토 창에서 그대로 열어 본다
@@ -190,6 +214,11 @@ export default function SignupPage() {
       // 비밀번호 확인 — 스키마의 일치 검사는 약관(아직 체크 전)이 걸려 있으면 돌지 않아 여기서 직접 본다. 안 보면 서로 다른 비밀번호로 넘어간다
       if (getValues('password') !== getValues('passwordConfirm')) {
         setError('passwordConfirm', { type: 'validate', message: '비밀번호가 일치하지 않습니다.' });
+        return;
+      }
+      // 연락처 본인인증 — 창을 띄운 적이 없으면 넘어가지 않는다(연락처 칸이 없는 가입 유형은 제외)
+      if (signupType !== 'consultant' && !idvTried) {
+        setIdvError(FIND_MESSAGE.verifyRequired);
         return;
       }
       setStep(4);
@@ -351,7 +380,7 @@ export default function SignupPage() {
                     />
                   </div>
                   <div className="col-span-2">
-                    <Input maxLength={LIMIT.phone} label="기업 연락처" placeholder="02-0000-0000" {...register('companyPhone')} />
+                    <Input maxLength={LIMIT.phone} label="기업 연락처" placeholder="02-0000-0000" {...register('companyPhone', { onChange: (e) => setValue('companyPhone', formatPhone(e.target.value)) })} />
                   </div>
                 </div>
                 {/* 업태·종목 — 사업자등록증 '사업의 종류'. 세금계산서에 들어간다 */}
@@ -441,7 +470,14 @@ export default function SignupPage() {
             {signupType !== 'consultant' && (
               <div className="grid grid-cols-2 items-start gap-3">
                 <Input maxLength={LIMIT.department} label="부서" placeholder="발전운영팀" {...register('department')} />
-                <Input maxLength={LIMIT.phone} label="연락처" required placeholder="010-0000-0000" error={errors.phone?.message} {...register('phone')} />
+                <div className="flex items-end gap-2">
+                  <div className="flex-1">
+                    <Input maxLength={LIMIT.phone} label="연락처" required placeholder="010-0000-0000" error={errors.phone?.message ?? (idvError || undefined)} {...register('phone', { onChange: (e) => { setValue('phone', formatPhone(e.target.value)); setIdvError(''); setIdvTried(false); } })} />
+                  </div>
+                  <Button type="button" variant="secondary" onClick={verifyPhone} disabled={idvBusy} className={errors.phone?.message || idvError ? 'mb-6' : ''}>
+                    본인인증
+                  </Button>
+                </div>
               </div>
             )}
 

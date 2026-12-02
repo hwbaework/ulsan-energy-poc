@@ -60,7 +60,7 @@ export const USER_SEED: MockUser[] = [
   { id: 2, email: 'consumer@test.com', name: '이수용', phone: '010-3000-0003', status: 'ACTIVE', companyId: 2, companyName: demoCompany(2).name, roles: ['COMPANY'], isActive: true, department: '시설관리팀', position: '대리', accountType: 'COMPANY_ADMIN', lastLoginAt: daysAgo(2), createdAt: daysAgo(300), updatedAt: daysAgo(2) },
   { id: 4, email: 'kim@hanil.co.kr', name: '김한일', phone: '010-4000-0004', status: 'ACTIVE', companyId: 4, companyName: demoCompany(4).name, roles: ['COMPANY'], isActive: true, department: '설비팀', position: '차장', accountType: 'COMPANY_MEMBER', lastLoginAt: daysAgo(3), createdAt: daysAgo(90), updatedAt: daysAgo(3) },
   // 관리자 소속 회원 — 관리자는 역할 하나(최고 관리자 따로 없음, 2026-11-24)
-  { id: 7, email: 'manager@test.com', name: '정관리', phone: '010-1000-0007', status: 'ACTIVE', companyId: 1, companyName: '울산 에너지 플랫폼', roles: ['TEST_ROLE'], isActive: true, department: '운영팀', position: '대리', accountType: 'ADMIN', lastLoginAt: daysAgo(1), createdAt: daysAgo(200), updatedAt: daysAgo(1) },
+  { id: 7, email: 'manager@test.com', name: '정관리', phone: '010-1000-0007', status: 'ACTIVE', companyId: 1, companyName: '울산 에너지 플랫폼', roles: ['SYSTEM_ADMIN'], isActive: true, department: '운영팀', position: '대리', accountType: 'ADMIN', lastLoginAt: daysAgo(1), createdAt: daysAgo(200), updatedAt: daysAgo(1) },
   // 한길 기업 회원 — 기업 관리자(이수용)와 달리 운전 일정 · 결제 수단 · 정산 계좌는 보기만(2026-11-24)
   { id: 8, email: 'choi@hangil.co.kr', name: '최한길', phone: '010-3000-0008', status: 'ACTIVE', companyId: 2, companyName: demoCompany(2).name, roles: ['COMPANY'], isActive: true, department: '시설관리팀', position: '사원', accountType: 'COMPANY_MEMBER', lastLoginAt: daysAgo(4), createdAt: daysAgo(60), updatedAt: daysAgo(4) },
   // 계약 없는 기업의 기업 관리자 — 가입 승인까지 끝났고 계약은 없다

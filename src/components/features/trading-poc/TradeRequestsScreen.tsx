@@ -15,6 +15,7 @@ import type { PlantContractKind } from '@/types/monitoring';
 import { useTradingRole } from './useTradingRole';
 import { fmtKw, kindLabel } from './meta';
 import { TEXT_MAX, localToday } from './Bits';
+import { formatPhone } from '@/lib/validation';
 
 /** 입력 제한 — 기업명 · 기업 주소는 무료진단과 같은 최대값. 거래 이력의 신청 수정도 같은 규칙을 쓴다 */
 export const REQUEST_LIMIT = {
@@ -37,7 +38,7 @@ export const capInput = (raw: string) => {
   return Number(v) > LIMIT.capacity[1] ? String(LIMIT.capacity[1]) : v;
 };
 /** 연락처 — 숫자와 하이픈만 */
-export const phoneInput = (raw: string) => raw.replace(/[^0-9-]/g, '').slice(0, LIMIT.phone[1]);
+export const phoneInput = (raw: string) => formatPhone(raw);
 
 /** 계약 유형 카드 — 전기사용자가 얻는 것(장점)과 참고할 것 */
 const KIND_CARDS: { value: PlantContractKind; title: string; headline: string; points: string[]; note: string }[] = [

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { User, Eye, Pencil, Trash2, KeyRound, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Breadcrumb } from '@/components/layout/Breadcrumb';
@@ -13,18 +14,21 @@ import { Select } from '@/components/ui/Select';
 import { DataTable, type Column } from '@/components/features/DataList';
 import { SectionCard } from '@/components/features/SectionCard';
 import { useUsers, useCreateUser, useUpdateUser, useDeleteUser, useResetPassword } from '@/hooks/platform/useUsers';
-import { useAssignRoleByCode, useRoles } from '@/hooks/platform/useRoles';
+import { useAssignRoleByCode } from '@/hooks/platform/useRoles';
 import { useCompanies } from '@/hooks/platform/useCompanies';
 import type { CreateUserRequest } from '@/types';
 import { useToastStore } from '@/stores/useToastStore';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { getPersona, usePersonaOverride } from '@/lib/persona';
 
 import { LIMIT } from '@/lib/field-limits';
-// 계정 유형 셋 — 관리자 · 기업 관리자 · 기업 회원. 관리자는 관리자 소속 회원의 유형이다(기업 관리자가 아니다, 2026-11-25 사용자)
+import { formatPhone } from '@/lib/validation';
+// 계정 유형 셋 — 플랫폼 관리자 · 기업 관리자 · 기업 회원(이름은 2026-12-02 사용자, 전에는 '관리자'). 관리자는 관리자 소속 회원의 유형이다(기업 관리자가 아니다, 2026-11-25 사용자)
 type AccountType = 'ADMIN' | 'COMPANY_ADMIN' | 'COMPANY_MEMBER';
-const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = { ADMIN: '관리자', COMPANY_ADMIN: '기업 관리자', COMPANY_MEMBER: '기업 회원' };
-/** 관리자 소속(플랫폼을 운영하는 곳)의 기업 번호 — 소속이 여기면 계정 유형 · 역할이 관리자로 따라간다 */
+const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = { ADMIN: '플랫폼 관리자', COMPANY_ADMIN: '기업 관리자', COMPANY_MEMBER: '기업 회원' };
+/** 관리자 소속(플랫폼을 운영하는 곳)의 기업 번호 — 소속이 여기면 계정 유형이 플랫폼 관리자로 따라간다 */
 const ADMIN_COMPANY_ID = '1';
-const ADMIN_TYPE_OPTIONS = [{ value: 'ADMIN', label: '관리자' }];
+const ADMIN_TYPE_OPTIONS = [{ value: 'ADMIN', label: '플랫폼 관리자' }];
 const COMPANY_TYPE_OPTIONS = [
   { value: 'COMPANY_MEMBER', label: '기업 회원' },
   { value: 'COMPANY_ADMIN', label: '기업 관리자' },
@@ -34,37 +38,32 @@ interface UserRow {
   id: number;
   name: string;
   email: string;
+  companyId: number | null;
   company: string;
   accountType: AccountType;
-  role: string;
   status: 'ACTIVE' | 'PENDING' | 'SUSPENDED';
   lastLogin: string;
   phone: string;
   department: string;
 }
 
-// 기본 2개(관리자 · 기업, 2026-11-25 사용자: 발전사업자 · 전기사용자는 역할에서 뺌) — 실제 선택지는 역할 · 권한 관리 목록(useRoles)에서 읽고, 목록이 비었을 때만 이 값(2026-11-09)
-const ROLE_OPTIONS = [
-  { value: 'COMPANY', label: '일반' },
-  { value: 'SYSTEM_ADMIN', label: '운영' },
-];
-
-const ROLE_LABEL_MAP: Record<string, string> = Object.fromEntries(ROLE_OPTIONS.map((r) => [r.value, r.label]));
-
 /** 관리자가 비밀번호를 초기화하면 이 값으로 바뀐다. 회원은 로그인 후 직접 변경 */
 const RESET_PASSWORD = 'a123456789';
 
 export default function UsersPage() {
   const showToast = useToastStore((s) => s.add);
+  const router = useRouter();
+  // 관리자는 모든 기업의 회원, 기업 관리자는 자기 기업의 회원만 관리한다(2026-12-02 사용자). 기업 회원에게는 이 화면이 없다
+  const me = useAuthStore((s) => s.user);
+  const personaOverride = usePersonaOverride((s) => s.override);
+  const isAdmin = (personaOverride ?? getPersona(me)) === 'admin';
   const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState('');
 
   const [detailRow, setDetailRow] = useState<UserRow | null>(null);
   const [editRow, setEditRow] = useState<UserRow | null>(null);
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editDept, setEditDept] = useState('');
-  const [editRole, setEditRole] = useState('');
 
   const [deleteRow, setDeleteRow] = useState<UserRow | null>(null);
   const [resetRow, setResetRow] = useState<UserRow | null>(null);
@@ -75,7 +74,6 @@ export default function UsersPage() {
   const [cName, setCName] = useState('');
   const [cCompanyId, setCCompanyId] = useState('');
   const [cAccountType, setCAccountType] = useState<AccountType>('COMPANY_MEMBER');
-  const [cRole, setCRole] = useState('');
   const [cPhone, setCPhone] = useState('');
   const [cDept, setCDept] = useState('');
   const resetCreateForm = () => {
@@ -83,7 +81,6 @@ export default function UsersPage() {
     setCName('');
     setCCompanyId('');
     setCAccountType('COMPANY_MEMBER');
-    setCRole('');
     setCPhone('');
     setCDept('');
   };
@@ -97,12 +94,6 @@ export default function UsersPage() {
   const deleteUserMut = useDeleteUser();
   const resetPasswordMut = useResetPassword();
 
-  // 역할 선택지 — 역할 · 권한 관리에서 추가한 역할도 그대로 나온다(코드 있는 역할만)
-  const { data: rolesData } = useRoles();
-  const liveRoles = (rolesData ?? []).filter((r) => !!r.code).map((r) => ({ value: r.code as string, label: r.name }));
-  const roleOptions = liveRoles.length > 0 ? liveRoles : ROLE_OPTIONS.map((r) => ({ value: r.value, label: r.label }));
-  // 역할 이름은 역할 · 권한의 목록과 같은 글자 그대로(운영 · 일반 · 추가한 역할) — 화면마다 다르게 줄여 쓰지 않는다(2026-11-25 사용자)
-  const roleLabel = (code: string) => roleOptions.find((r) => r.value === code)?.label ?? ROLE_LABEL_MAP[code] ?? code;
   // 가입 대기 회원 — 줄에서 바로 가입 검토(승인 관리 메뉴를 없애고 옮김, 2026-11-09)
   const signup = useSignupApplicants();
   const [reviewSignup, setReviewSignup] = useState<Applicant | null>(null);
@@ -113,9 +104,9 @@ export default function UsersPage() {
           id: u.id,
           name: u.name,
           email: u.email,
+          companyId: u.companyId ?? null,
           company: u.companyName ?? '',
           accountType: ((u as any).accountType ?? 'COMPANY_MEMBER') as AccountType,
-          role: u.roles?.[0] ?? 'COMPANY',
           status: (u.status as UserRow['status']) ?? 'ACTIVE',
           lastLogin: u.lastLoginAt?.replace('T', ' ').slice(5, 16) ?? '-',
           phone: u.phone ?? '',
@@ -123,8 +114,16 @@ export default function UsersPage() {
         }))
       : [];
 
+  // 기업 관리자인지 — 회원 목록에서 내 줄의 계정 유형. 번호가 아니라 이메일로 찾는다(로그인 계정과 회원 목록의 번호가 다른 계정이 있다)
+  const loaded = !isError && !!apiData?.content;
+  const isCompanyAdmin = !isAdmin && users.some((u) => u.email === me?.email && u.accountType === 'COMPANY_ADMIN');
+  // 기업 회원이 주소로 들어오면 기업 정보로 돌려보낸다
+  useEffect(() => {
+    if (loaded && !isAdmin && !isCompanyAdmin) router.replace('/org');
+  }, [loaded, isAdmin, isCompanyAdmin, router]);
+
   const filtered = users.filter((u) => {
-    if (roleFilter && u.role !== roleFilter) return false;
+    if (!isAdmin && u.companyId !== (me?.companyId ?? null)) return false;
     if (search && !u.name.includes(search) && !u.email.includes(search) && !u.company.includes(search)) return false;
     return true;
   });
@@ -134,10 +133,9 @@ export default function UsersPage() {
     setEditName(row.name);
     setEditPhone(row.phone);
     setEditDept(row.department);
-    setEditRole(row.role);
   }
 
-  const columns: Column<UserRow>[] = [
+  const allColumns: Column<UserRow>[] = [
     // 칸 하나에 값 하나 — 회원 이름 · 아이디는 따로(2026-11-09)
     {
       key: 'name',
@@ -169,13 +167,6 @@ export default function UsersPage() {
       header: '계정 유형',
       width: '110px',
       render: (row) => <span className="text-sm text-slate-300">{ACCOUNT_TYPE_LABEL[row.accountType]}</span>,
-    },
-    {
-      key: 'role',
-      header: '역할',
-      width: '160px',
-      // 역할은 글자만 — 아이콘 없이(2026-11-16)
-      render: (row) => <span className="text-sm text-slate-300">{roleLabel(row.role)}</span>,
     },
     {
       key: 'lastLogin',
@@ -251,8 +242,8 @@ export default function UsersPage() {
           >
             <KeyRound size={14} />
           </button>
-          {/* 관리자 회원은 삭제 불가 — 버튼 자체를 두지 않는다 */}
-          {row.role !== 'SYSTEM_ADMIN' && (
+          {/* 관리자 회원은 삭제 불가 — 버튼 자체를 두지 않는다. 기업 관리자는 기업 관리자(자기 자신 포함)를 지우지 못한다 */}
+          {row.accountType !== 'ADMIN' && (isAdmin || row.accountType !== 'COMPANY_ADMIN') && (
             <button
               type="button"
               onClick={(e) => {
@@ -269,10 +260,14 @@ export default function UsersPage() {
         ),
     },
   ];
+  // 기업 관리자에게는 소속 칸이 없다 — 전부 자기 기업이라 줄마다 같은 값이다
+  const columns = isAdmin ? allColumns : allColumns.filter((c) => c.key !== 'company');
+
+  if (!isAdmin && !isCompanyAdmin) return null;
 
   return (
     <div className="space-y-6">
-      <Breadcrumb items={[{ label: '관리' }, { label: '회원 관리' }]} />
+      <Breadcrumb items={[{ label: isAdmin ? '관리' : '설정' }, { label: '회원 관리' }]} />
 
       <h1 className="text-2xl font-bold text-white">회원 관리</h1>
 
@@ -281,25 +276,24 @@ export default function UsersPage() {
         actions={
           /* /guide 표기 규칙: 필터 → 검색 → 등록 */
           <div className="flex items-center gap-2">
-            <div className="w-40">
-              <Select
-                placeholder="역할 전체"
-                value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value)}
-                options={[
-                  { value: '', label: '역할 전체' },
-                  ...roleOptions.map((r) => ({ value: r.value, label: r.label })),
-                ]}
-              />
-            </div>
             <div className="w-64">
               <Input
-                placeholder="이름, 이메일 또는 기업 검색"
+                placeholder={isAdmin ? '이름, 이메일 또는 기업 검색' : '이름 또는 이메일 검색'}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Button
+              size="sm"
+              onClick={() => {
+                // 기업 관리자는 자기 기업의 기업 회원만 등록한다 — 소속 · 계정 유형을 고르지 않는다
+                if (!isAdmin) {
+                  setCCompanyId(String(me?.companyId ?? ''));
+                  setCAccountType('COMPANY_MEMBER');
+                }
+                setCreateOpen(true);
+              }}
+            >
               <Plus size={14} className="mr-1" /> 회원 등록
             </Button>
           </div>
@@ -329,10 +323,6 @@ export default function UsersPage() {
               <div>
                 <p className="mb-1 text-sm font-medium text-accent">계정 유형</p>
                 <p className="text-sm text-white">{ACCOUNT_TYPE_LABEL[detailRow.accountType]}</p>
-              </div>
-              <div>
-                <p className="mb-1 text-sm font-medium text-accent">역할</p>
-                <p className="text-sm text-white">{roleLabel(detailRow.role)}</p>
               </div>
               <div>
                 <p className="mb-1 text-sm font-medium text-accent">연락처</p>
@@ -378,28 +368,21 @@ export default function UsersPage() {
             </div>
             <Input maxLength={LIMIT.personName} label="이름" value={editName} onChange={(e) => setEditName(e.target.value)} />
             <div className="grid grid-cols-2 gap-3">
-              <Input maxLength={LIMIT.phone} label="연락처" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+              <Input maxLength={LIMIT.phone} label="연락처" value={editPhone} onChange={(e) => setEditPhone(formatPhone(e.target.value))} />
               <Input maxLength={LIMIT.department} label="부서" value={editDept} onChange={(e) => setEditDept(e.target.value)} />
             </div>
-            <Select
-              label="역할"
-              options={roleOptions.map((r) => ({ value: r.value, label: r.label }))}
-              value={editRole}
-              onChange={(e) => setEditRole(e.target.value)}
-            />
             <div className="flex justify-end items-center gap-2 pt-2 border-t border-white/[0.06]">
               <Button variant="secondary" onClick={() => setEditRow(null)}>
                 취소
               </Button>
               <Button
-                disabled={updateUserMut.isPending || assignRoleByCodeMut.isPending}
+                disabled={updateUserMut.isPending}
                 onClick={async () => {
                   try {
                     const profileChanged =
                       editName !== editRow.name ||
                       (editPhone || '') !== (editRow.phone || '') ||
                       (editDept || '') !== (editRow.department || '');
-                    const roleChanged = editRole && editRole !== editRow.role && editRole !== '-';
 
                     if (profileChanged) {
                       await updateUserMut.mutateAsync({
@@ -412,10 +395,6 @@ export default function UsersPage() {
                       });
                     }
 
-                    if (roleChanged) {
-                      await assignRoleByCodeMut.mutateAsync({ userId: editRow.id, roleCode: editRole });
-                    }
-
                     showToast('success', `${editName}님 정보가 수정되었습니다`);
                     setEditRow(null);
                   } catch {
@@ -423,7 +402,7 @@ export default function UsersPage() {
                   }
                 }}
               >
-                {updateUserMut.isPending || assignRoleByCodeMut.isPending ? '저장 중...' : '저장'}
+                {updateUserMut.isPending ? '저장 중...' : '저장'}
               </Button>
             </div>
           </div>
@@ -441,42 +420,32 @@ export default function UsersPage() {
             </p>
           </div>
           <Input maxLength={LIMIT.personName} label="이름" required value={cName} onChange={(e) => setCName(e.target.value)} />
+          {isAdmin && (
+          <>
           <Select
             label="소속"
             required
             value={cCompanyId}
-            // 소속을 고르면 계정 유형 · 역할이 따라간다 — 관리자 소속이면 관리자 · 관리자, 기업이면 기업 회원 · 기업(역할은 바꿀 수 있다)
+            // 소속을 고르면 계정 유형이 따라간다 — 관리자 소속이면 관리자, 기업이면 기업 회원(기업 관리자로 바꿀 수 있다)
             onChange={(e) => {
               const id = e.target.value;
               setCCompanyId(id);
-              if (id === ADMIN_COMPANY_ID) {
-                setCAccountType('ADMIN');
-                setCRole('SYSTEM_ADMIN');
-              } else if (id) {
-                setCAccountType((t) => (t === 'ADMIN' ? 'COMPANY_MEMBER' : t));
-                setCRole((r) => (!r || r === 'SYSTEM_ADMIN' ? 'COMPANY' : r));
-              }
+              if (id === ADMIN_COMPANY_ID) setCAccountType('ADMIN');
+              else if (id) setCAccountType((t) => (t === 'ADMIN' ? 'COMPANY_MEMBER' : t));
             }}
             options={[{ value: '', label: '선택' }, ...companies.map((c) => ({ value: String(c.id), label: c.name }))]}
           />
+          <Select
+            label="계정 유형"
+            required
+            value={cAccountType}
+            onChange={(e) => setCAccountType(e.target.value as AccountType)}
+            options={cCompanyId === ADMIN_COMPANY_ID ? ADMIN_TYPE_OPTIONS : COMPANY_TYPE_OPTIONS}
+          />
+          </>
+          )}
           <div className="grid grid-cols-2 gap-3">
-            <Select
-              label="계정 유형"
-              required
-              value={cAccountType}
-              onChange={(e) => setCAccountType(e.target.value as AccountType)}
-              options={cCompanyId === ADMIN_COMPANY_ID ? ADMIN_TYPE_OPTIONS : COMPANY_TYPE_OPTIONS}
-            />
-            <Select
-              label="역할"
-              required
-              value={cRole}
-              onChange={(e) => setCRole(e.target.value)}
-              options={[{ value: '', label: '선택' }, ...roleOptions]}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input maxLength={LIMIT.phone} label="연락처" value={cPhone} onChange={(e) => setCPhone(e.target.value)} placeholder="010-0000-0000" />
+            <Input maxLength={LIMIT.phone} label="연락처" value={cPhone} onChange={(e) => setCPhone(formatPhone(e.target.value))} placeholder="010-0000-0000" />
             <Input maxLength={LIMIT.department} label="부서" value={cDept} onChange={(e) => setCDept(e.target.value)} />
           </div>
           <div className="flex justify-end items-center gap-2 pt-2 border-t border-white/[0.06]">
@@ -486,13 +455,12 @@ export default function UsersPage() {
             <Button
               disabled={createUserMut.isPending || assignRoleByCodeMut.isPending}
               onClick={async () => {
-                // 필수 — 아이디 · 이름 · 소속 · 계정 유형 · 역할(2026-11-09). 연락처 · 부서만 선택
+                // 필수 — 아이디 · 이름 · 소속 · 계정 유형(2026-11-09). 연락처 · 부서만 선택
                 const missing = [
                   !cEmail.trim() && '아이디 (이메일)',
                   !cName.trim() && '이름',
                   !cCompanyId && '소속',
                   !cAccountType && '계정 유형',
-                  !cRole && '역할',
                 ].filter(Boolean) as string[];
                 if (missing.length) {
                   showToast('error', `${missing.join(', ')}을(를) 입력해 주세요`);
@@ -512,7 +480,8 @@ export default function UsersPage() {
                     department: cDept || undefined,
                     accountType: cAccountType,
                   } as CreateUserRequest);
-                  await assignRoleByCodeMut.mutateAsync({ userId: created.id, roleCode: cRole });
+                  // 화면을 가르는 안쪽 코드 — 관리자 소속이면 SYSTEM_ADMIN, 기업이면 COMPANY(역할 목록의 역할과 다른 값)
+                  await assignRoleByCodeMut.mutateAsync({ userId: created.id, roleCode: cCompanyId === ADMIN_COMPANY_ID ? 'SYSTEM_ADMIN' : 'COMPANY' });
                   showToast('success', `${cName.trim()}님이 등록되었습니다 · 초기 비밀번호 ${RESET_PASSWORD}`);
                   resetCreateForm();
                   setCreateOpen(false);

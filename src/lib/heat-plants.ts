@@ -311,7 +311,7 @@ export function orcTodayKwh(t: Date): { gross: number; supply: number } {
 }
 
 /**
- * 그날의 시간별 출력(kW, 24칸) — 발전 이력 · 대시보드의 예상 발전량이 같이 쓴다.
+ * 그날의 시간별 출력(kW, 24칸) — 발전 이력 · 예상 발전량 목업(mocks/poc/fixtures hourlyKwOf)이 같이 쓴다.
  * 연료전지 · ORC 는 그 시각의 운전 값(위 식), 그 밖의 설비(EV 충전설비)는 발전 설비가 아니라 0.
  */
 export function facilityHourlyKw(type: string, dateStr: string): number[] {

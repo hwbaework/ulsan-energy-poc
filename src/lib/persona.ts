@@ -6,12 +6,6 @@ import { ssrSafeStorage } from '@/lib/ssr-storage';
 /** 화면을 가르는 계정 종류 — 관리자 / 기업(자가소비 = consumer · PPA 보유 = generator). 컨설턴트 · SPC · 현장 운영자 · 용역사는 없다(옛 화면과 함께 지움, 2026-12-01) */
 export type Persona = 'generator' | 'consumer' | 'admin';
 
-export const PERSONA_LABELS: Record<Persona, string> = {
-  generator: '발전사업자',
-  consumer: '전기사용자',
-  admin: '관리자',
-};
-
 const ROLE_TO_PERSONA: Record<string, Persona> = {
   SYSTEM_ADMIN: 'admin',
   COMPANY_ADMIN: 'admin',

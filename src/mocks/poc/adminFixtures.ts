@@ -63,15 +63,12 @@ interface MockRole {
   code: string;
   description: string;
   defaultPath: string;
-  system: boolean;
 }
 export const ROLES: MockRole[] = [
-  // 기본 역할 둘 — 운영(관리자 계정의 기본) · 일반(기업 계정의 기본). 계정 유형(관리자 · 기업 관리자 · 기업 회원)과 글자가 겹치지 않게 지은 이름이고, 어느 화면에서나 같은 글자로 쓴다(2026-11-25 사용자)
-  { id: 1, name: '운영', code: 'SYSTEM_ADMIN', description: '관리자 계정의 기본 역할 · 모든 메뉴', defaultPath: '/dashboard', system: true },
-  // 기업 계정의 기본 역할은 '기업' 하나 — 발전사업자 · 전기사용자는 역할이 아니다(계정 유형도 아니다). 메뉴 차이는 계약 유형에서 나온다(2026-11-25 사용자)
-  { id: 2, name: '일반', code: 'COMPANY', description: '기업 계정의 기본 역할 · 관리 메뉴를 뺀 메뉴', defaultPath: '/dashboard', system: true },
-  // 추가한 역할 예시 — 수정·삭제 가능. 통합관제 메뉴만 보는 관리자 소속 회원(정관리)에게 배정해 둔다
-  { id: 4, name: '관제 담당', code: 'TEST_ROLE', description: '통합관제 메뉴만', defaultPath: '/dashboard', system: false },
+  // 역할은 계정 유형과 같은 셋으로 고정 — 플랫폼 관리자 · 기업 관리자 · 기업 회원(2026-12-02 사용자, 전에는 운영 · 일반 둘). 코드는 계정 유형 값 그대로
+  { id: 1, name: '플랫폼 관리자', code: 'ADMIN', description: '모든 메뉴', defaultPath: '/dashboard' },
+  { id: 2, name: '기업 관리자', code: 'COMPANY_ADMIN', description: '관리 메뉴를 뺀 메뉴 · 자기 기업의 회원 관리', defaultPath: '/dashboard' },
+  { id: 3, name: '기업 회원', code: 'COMPANY_MEMBER', description: '관리 메뉴를 뺀 메뉴', defaultPath: '/dashboard' },
 ];
 
 /* ── 메뉴 (역할·권한 트리) ─────────────────────────────── */
@@ -144,7 +141,7 @@ addMenu('기업 정보', 'ADMIN_ORG', '/org', M_ADMIN, 1);
 addMenu('설정', 'ADMIN_ORG_SETTINGS', '/org/settings', M_ADMIN, 1);
 addMenu('내 계정', 'ADMIN_PROFILE', '/org/profile', M_ADMIN, 1);
 addMenu('기업 관리', 'ADMIN_COMPANIES', '/platform/companies', M_ADMIN, 1);
-addMenu('회원 관리', 'ADMIN_USERS', '/platform/users', M_ADMIN, 1);
+const M_ADMIN_USERS = addMenu('회원 관리', 'ADMIN_USERS', '/platform/users', M_ADMIN, 1);
 addMenu('역할·권한', 'ADMIN_ROLES', '/platform/roles', M_ADMIN, 1);
 // 승인 관리 · 거래 승인(운영)은 2026-11-09 제거 — 거래 승인은 RE100 › 거래 승인 하나, 가입 · 기업 정보 변경 검토는 기업 관리 · 회원 관리에서
 addMenu('알림 설정', 'ADMIN_NOTIFICATIONS', '/platform/notification-settings', M_ADMIN, 1);
@@ -158,31 +155,20 @@ function isUnder(menu: MockMenu, rootId: number): boolean {
   }
   return false;
 }
-// 역할별 메뉴 권한 — 관리자=전체 쓰기 · 기업=관리 트리와 관제 홈(지도) 제외 조회. 화면에서 저장하면 여기에 반영된다
+// 역할별 메뉴 접근 — 플랫폼 관리자 = 전부 · 기업 관리자 = 관리 트리와 관제 홈(지도)을 뺀 것 + 회원 관리 · 기업 회원 = 거기서 회원 관리를 뺀 것.
+// 화면에서 바꾸지 않는다(2026-12-02 사용자: 고정). 역할 · 권한 화면이 보여 주는 표이고, 실제 메뉴는 app/(main)/layout.tsx 가 계정 유형 · 계약으로 정한다
 interface MenuPerm { canRead: boolean; canWrite: boolean }
-const ROLE_MENU_PERMS: Record<number, Record<number, MenuPerm>> = { 1: {}, 2: {}, 4: {} };
+const ROLE_MENU_PERMS: Record<number, Record<number, MenuPerm>> = { 1: {}, 2: {}, 3: {} };
 for (const m of MENUS) {
   ROLE_MENU_PERMS[1]![m.id] = { canRead: true, canWrite: true };
   if (!isUnder(m, M_ADMIN) && m.id !== M_MAP) {
     ROLE_MENU_PERMS[2]![m.id] = { canRead: true, canWrite: false };
+    ROLE_MENU_PERMS[3]![m.id] = { canRead: true, canWrite: false };
   }
-  // 관제 담당(추가한 역할 예시): 통합관제만 접근
-  if (isUnder(m, M_CONTROL)) ROLE_MENU_PERMS[4]![m.id] = { canRead: true, canWrite: false };
 }
-/**
- * 이 역할들로 그 화면에 들어갈 수 있는가 — 역할 · 권한에 저장된 메뉴 권한(조회) 기준. 역할 가운데 하나라도 되면 된다.
- * 메뉴 표에 없는 주소, 역할 표에 없는 역할(데모 전환 계정)은 막지 않는다
- */
-export function canReadMenuPath(roleCodes: string[], path: string): boolean {
-  // 같은 주소를 가진 메뉴가 둘이면(RE100 과 거래 신청) 아래쪽 메뉴가 기준
-  const menu = MENUS.filter((m) => m.path === path).sort((x, y) => y.depth - x.depth)[0];
-  if (!menu) return true;
-  // 로그인 계정은 안쪽에서 아직 발전사업자 · 전기사용자 코드로 화면을 가른다(계약 유형 판정으로 옮기기 전) — 권한은 둘 다 '기업' 역할의 것
-  const codes = roleCodes.map((c) => (c === 'POWER_OPERATOR' || c === 'CONSUMER_MANAGER' ? 'COMPANY' : c));
-  const roleIds = ROLES.filter((r) => codes.includes(r.code)).map((r) => r.id);
-  if (roleIds.length === 0) return true;
-  return roleIds.some((id) => !!ROLE_MENU_PERMS[id]?.[menu.id]?.canRead);
-}
+// 기업 관리자의 회원 관리 — 메뉴 표에서는 관리 아래에 있다(기업 계정에게는 설정 아래에 보인다)
+ROLE_MENU_PERMS[2]![M_ADMIN] = { canRead: true, canWrite: false };
+ROLE_MENU_PERMS[2]![M_ADMIN_USERS] = { canRead: true, canWrite: true };
 function roleMenusOf(roleId: number) {
   return Object.entries(ROLE_MENU_PERMS[roleId] ?? {}).map(([menuIdStr, p]) => {
     const menuId = Number(menuIdStr);
@@ -211,7 +197,26 @@ function setCompanyStatus(id: number, status: string) {
   return {};
 }
 /* ── 저장 — 가입 · 승인 · 기업 정보 변경이 새로고침해도 남게(브라우저 세션 — 탭을 닫으면 없어진다, lib/ssr-storage). 시드가 바뀌면 키 버전을 올린다 ── */
-const ADMIN_KEY = 'ulsan-admin-poc-v15'; // v15 — 2026-12-01 연료전지 기업명 롯데SK에너루트(전에는 롯데케미칼). v14 — 사업자등록번호 자릿수 고침. v13 — 2026-12-01 설비만 있는 기업 셋(롯데케미칼 · 울산미포ORC발전 · 울산테크노파크)과 그 기업 관리자. v12 — 2026-11-30 정지 회원(태성산업) 삭제 — 정지시키는 기능이 없다. v11 — 2026-11-30 정지된 기업(매암산업) 삭제 — 기업을 정지하는 기능이 없다. v10 — 정지된 기업 추가(잘못 넣음). v9 — 2026-11-30 기업 회원(미포테크 · 여천테크) · 정지 회원(태성산업) 추가. v8 — 2026-11-30 기업 회원 가입 대기를 여천테크 직원으로. v7 — 2026-11-30 가입 신청 기업(부곡정밀) · 박용인 활성. v6 — 2026-11-30 계약 없는 기업 이름(여천테크). v5 — 2026-11-30 용인금속은 활성 기업(계약 · 카드 · 정산 계좌가 있다), 가입 대기는 박용인만. v4 — 2026-11-30 한길 기업 id 2 · 이수용 2 · 박발전 3(로그인 · 전력거래 시드와 같게). // v3 — 역할 운영 · 일반 · 관제 담당(정관리). // v2 — 2026-11-25 계정 유형에 관리자 추가 · 역할 관리자/기업 둘 · 미포테크(저장본에 옛 값이 남아 있어 다시 시작)
+const ADMIN_KEY = 'ulsan-admin-poc-v16'; // v16 — 2026-12-02 역할 고정(추가한 역할 '관제 담당' 없앰, 정관리는 운영). v15 — 2026-12-01 연료전지 기업명 롯데SK에너루트(전에는 롯데케미칼). v14 — 사업자등록번호 자릿수 고침. v13 — 2026-12-01 설비만 있는 기업 셋(롯데케미칼 · 울산미포ORC발전 · 울산테크노파크)과 그 기업 관리자. v12 — 2026-11-30 정지 회원(태성산업) 삭제 — 정지시키는 기능이 없다. v11 — 2026-11-30 정지된 기업(매암산업) 삭제 — 기업을 정지하는 기능이 없다. v10 — 정지된 기업 추가(잘못 넣음). v9 — 2026-11-30 기업 회원(미포테크 · 여천테크) · 정지 회원(태성산업) 추가. v8 — 2026-11-30 기업 회원 가입 대기를 여천테크 직원으로. v7 — 2026-11-30 가입 신청 기업(부곡정밀) · 박용인 활성. v6 — 2026-11-30 계약 없는 기업 이름(여천테크). v5 — 2026-11-30 용인금속은 활성 기업(계약 · 카드 · 정산 계좌가 있다), 가입 대기는 박용인만. v4 — 2026-11-30 한길 기업 id 2 · 이수용 2 · 박발전 3(로그인 · 전력거래 시드와 같게). // v3 — 역할 운영 · 일반 · 관제 담당(정관리). // v2 — 2026-11-25 계정 유형에 관리자 추가 · 역할 관리자/기업 둘 · 미포테크(저장본에 옛 값이 남아 있어 다시 시작)
+/* ── 아이디 찾기 · 비밀번호 찾기(로그인 화면) — 휴대폰 번호 인증 뒤에 회원 목록에서 찾고 비밀번호를 바꾼다(2026-12-02 사용자) ── */
+const digits = (v: string) => v.replace(/\D/g, '');
+/** 이름 + 휴대폰 번호가 맞는 회원 */
+export function findMemberByNamePhone(name: string, phone: string): MockUser | undefined {
+  return USERS.find((u) => u.name.trim() === name.trim() && !!u.phone && digits(u.phone) === digits(phone));
+}
+/** 아이디(이메일) + 휴대폰 번호가 맞는 회원 */
+export function findMemberByEmailPhone(email: string, phone: string): MockUser | undefined {
+  return USERS.find((u) => u.email.toLowerCase() === email.trim().toLowerCase() && !!u.phone && digits(u.phone) === digits(phone));
+}
+/** 새 비밀번호로 바꾼다 — 로그인 검사(stores/useAuthStore checkLogin)가 이 값을 본다 */
+export function setMemberPassword(id: number, password: string) {
+  const u = USERS.find((x) => x.id === id);
+  if (!u) return false;
+  u.password = password;
+  u.updatedAt = new Date().toISOString().slice(0, 19);
+  persistAll();
+  return true;
+}
 function persistAll() {
   if (typeof window === 'undefined') return;
   try {
@@ -387,42 +392,9 @@ registerMock(/^\/companies\/(\d+)\/activate$/, ({ match }) => setCompanyStatus(N
 registerMock(/^\/companies\/(\d+)\/suspend$/, ({ match }) => setCompanyStatus(Number(match[1]), 'SUSPENDED'), 'PATCH');
 registerMock(/^\/companies\/(\d+)\/contacts$/, () => []);
 
-// 역할·권한 — 역할 추가·수정·삭제, 메뉴 권한 부여·회수, 회원 역할 배정 전부 메모리에 반영
+// 역할·권한 — 역할은 계정 유형과 같은 셋으로 고정(추가 · 수정 · 삭제 없음, 2026-12-02 사용자). 메뉴 접근도 보기만 한다.
+// assign-by-code 는 화면을 가르는 안쪽 코드(SYSTEM_ADMIN / COMPANY)를 회원에 적는다 — 역할 목록의 코드와 다른 값이다
 registerMock(/^\/roles$/, () => ROLES, 'GET');
-registerMock(/^\/roles$/, ({ body }) => {
-  const b = (body ?? {}) as { code?: string; name?: string; description?: string };
-  const id = Math.max(0, ...ROLES.map((x) => x.id)) + 1;
-  const r: MockRole = {
-    id,
-    name: b.name ?? '',
-    // 코드는 자동 부여 — 화면에서 입력받지 않는다
-    code: b.code ? b.code.toUpperCase() : `ROLE_${id}`,
-    description: b.description ?? '',
-    defaultPath: '/dashboard',
-    system: false,
-  };
-  ROLES.push(r);
-  // 새 역할은 고정 메뉴(통합관제 › 대시보드 — 로그인하면 처음 가는 화면)를 가진 채로 만들어진다
-  ROLE_MENU_PERMS[r.id] = Object.fromEntries(MENUS.filter((m) => m.id === M_CONTROL || m.menuCode === 'CONTROL_DASHBOARD').map((m) => [m.id, { canRead: true, canWrite: false }]));
-  return r;
-}, 'POST');
-registerMock(/^\/roles\/(\d+)$/, ({ match, body }) => {
-  const r = ROLES.find((x) => x.id === Number(match[1]));
-  const b = (body ?? {}) as { name?: string; description?: string };
-  if (r) {
-    if (typeof b.name === 'string') r.name = b.name;
-    if (typeof b.description === 'string') r.description = b.description;
-  }
-  return r ?? ROLES[0];
-}, 'PUT');
-registerMock(/^\/roles\/(\d+)$/, ({ match }) => {
-  const idx = ROLES.findIndex((x) => x.id === Number(match[1]) && !x.system);
-  if (idx >= 0) {
-    delete ROLE_MENU_PERMS[ROLES[idx]!.id];
-    ROLES.splice(idx, 1);
-  }
-  return {};
-}, 'DELETE');
 registerMock(/^\/roles\/assign-by-code$/, ({ body }) => {
   const b = (body ?? {}) as { userId?: number; roleCode?: string };
   const u = USERS.find((x) => x.id === Number(b.userId));
@@ -431,20 +403,5 @@ registerMock(/^\/roles\/assign-by-code$/, ({ body }) => {
 }, 'POST');
 registerMock(/^\/menus$/, () => MENUS);
 registerMock(/^\/roles\/(\d+)\/menus$/, ({ match }) => roleMenusOf(Number(match[1])), 'GET');
-registerMock(/^\/roles\/(\d+)\/menus$/, ({ match, body }) => {
-  const roleId = Number(match[1]);
-  const b = (body ?? {}) as { menuId?: number; canRead?: boolean; canWrite?: boolean };
-  if (b.menuId) {
-    ROLE_MENU_PERMS[roleId] = ROLE_MENU_PERMS[roleId] ?? {};
-    ROLE_MENU_PERMS[roleId]![b.menuId] = { canRead: !!b.canRead, canWrite: !!b.canWrite };
-  }
-  return {};
-}, 'POST');
-registerMock(/^\/roles\/(\d+)\/menus\/(\d+)$/, ({ match }) => {
-  const perms = ROLE_MENU_PERMS[Number(match[1])];
-  if (perms) delete perms[Number(match[2])];
-  return {};
-}, 'DELETE');
-
 // 감사 로그
 registerMock(/^\/audit-logs$/, () => pageOf(AUDIT_LOGS, 20));

@@ -19,6 +19,7 @@ import { useToastStore } from '@/stores/useToastStore';
 import { useCompanyChangeStore, useHydrateCompanyChange, type CompanyChangeRequest } from '@/stores/useCompanyChangeStore';
 import { CompanyChangeReviewModal } from '@/components/features/org/CompanyChangeApprovals';
 import { LIMIT } from '@/lib/field-limits';
+import { formatPhone } from '@/lib/validation';
 const BIZ_NUM_RE = /^\d{3}-\d{2}-\d{5}$/;
 
 function licenseFileName(companyName: string) {
@@ -374,7 +375,7 @@ export default function CompaniesPage() {
               label="기업 연락처"
               placeholder="02-0000-0000"
               value={formPhone}
-              onChange={(e) => setFormPhone(e.target.value)}
+              onChange={(e) => setFormPhone(formatPhone(e.target.value))}
             />
           </div>
           <AddressInput required value={formAddress} onChange={setFormAddress} error={addErrors.address} onSearchFail={() => addToast('error', '주소 검색 창을 열지 못했습니다')} />
@@ -604,7 +605,7 @@ export default function CompaniesPage() {
               <Input maxLength={LIMIT.bizCategory} label="종목" required value={editBizCategory} onChange={(e) => setEditBizCategory(e.target.value)} error={editErrors.bizCategory} />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Input maxLength={LIMIT.phone} label="기업 연락처" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+              <Input maxLength={LIMIT.phone} label="기업 연락처" value={editPhone} onChange={(e) => setEditPhone(formatPhone(e.target.value))} />
             </div>
             <AddressInput required value={editAddress} onChange={setEditAddress} error={editErrors.address} onSearchFail={() => addToast('error', '주소 검색 창을 열지 못했습니다')} />
             <div>

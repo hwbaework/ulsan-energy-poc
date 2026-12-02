@@ -171,7 +171,6 @@ export const ENDPOINTS = {
     assignByCode: `${V1}/roles/assign-by-code`,
     revokeByCode: `${V1}/roles/revoke-by-code`,
     menus: (roleId: number) => `${V1}/roles/${roleId}/menus`,
-    revokeMenu: (roleId: number, menuId: number) => `${V1}/roles/${roleId}/menus/${menuId}`,
   },
   menus: {
     list: `${V1}/menus`,

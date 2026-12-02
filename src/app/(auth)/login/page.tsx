@@ -44,7 +44,7 @@ const TONE: Record<TestAccount['tone'], string> = {
 };
 /** 묶음 — 계정 유형마다. 한 줄에 계정 하나(글자가 잘리지 않게, 2026-11-30 사용자: 잘 보이게 나열) */
 const ACCOUNT_ROWS: { title: string; accounts: TestAccount[] }[] = (
-  ['기업 관리자', '기업 회원', '관리자', '로그인 불가'] as const
+  ['기업 관리자', '기업 회원', '플랫폼 관리자', '로그인 불가'] as const
 ).map((title) => ({
   title,
   accounts: TEST_ACCOUNTS.filter((a) => a.group === title),
@@ -170,6 +170,17 @@ function LoginForm() {
               로그인
             </Button>
           </form>
+
+          {/* 아이디 · 비밀번호 찾기 — 휴대폰 번호 인증(2026-12-02 사용자) */}
+          <p className="mt-4 text-center text-sm text-white">
+            <Link href="/find-account" className="font-medium hover:text-sky-200 transition-colors">
+              아이디 찾기
+            </Link>
+            <span className="mx-2 text-white">·</span>
+            <Link href="/find-account?tab=password" className="font-medium hover:text-sky-200 transition-colors">
+              비밀번호 찾기
+            </Link>
+          </p>
 
           {/* 회원가입 — 흐린 회색 · 어두운 파랑이라 잘 안 보였다. 문장은 흰색, 링크는 밝은 파랑 굵게 + 밑줄(2026-11-24 사용자) */}
           <p className="mt-6 text-center text-sm text-white">

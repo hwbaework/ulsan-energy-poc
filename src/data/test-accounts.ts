@@ -13,7 +13,7 @@ import { FACILITY_COMPANIES, JOINED_ONLY_COMPANY, PENDING_SIGNUP_COMPANY } from 
  * | 관리자 | 운영용(실제 데이터) · 화면설계서용(모든 경우 · 샘플 알림) |
  * | 로그인 불가 | 가입 승인 대기인 기업 관리자(부곡정밀, 기업도 승인 전) · 승인 대기인 기업 회원(여천테크) — 누르고 [로그인]하면 막는 알림이 뜬다 |
  */
-export type TestAccountGroup = '기업 관리자' | '기업 회원' | '관리자' | '로그인 불가';
+export type TestAccountGroup = '기업 관리자' | '기업 회원' | '플랫폼 관리자' | '로그인 불가';
 
 export interface TestAccount {
   no: number;
@@ -39,8 +39,8 @@ export const TEST_ACCOUNTS: TestAccount[] = [
   { no: 6, what: 'PPA', company: '미포테크', group: '기업 회원', kind: 'companyMember', email: 'jung@mipotech.co.kr', tone: 'amber' },
   { no: 7, what: '자가소비 + PPA', company: '한일튜브', group: '기업 회원', kind: 'companyMember', email: 'kim@hanil.co.kr', tone: 'amber' },
   { no: 8, what: '계약 없음', company: JOINED_ONLY_COMPANY.name, group: '기업 회원', kind: 'companyMember', email: 'yoon@yeocheontech.co.kr', tone: 'violet' },
-  { no: 9, what: '운영용', company: '실제 데이터', group: '관리자', kind: 'admin', email: 'admin@test.com', tone: 'sky' },
-  { no: 10, what: '화면설계서용', company: '모든 경우 · 샘플 알림', group: '관리자', kind: 'admin', email: 'admin-doc@test.com', tone: 'sky' },
+  { no: 9, what: '운영용', company: '실제 데이터', group: '플랫폼 관리자', kind: 'admin', email: 'admin@test.com', tone: 'sky' },
+  { no: 10, what: '화면설계서용', company: '모든 경우 · 샘플 알림', group: '플랫폼 관리자', kind: 'admin', email: 'admin-doc@test.com', tone: 'sky' },
   { no: 11, what: '승인 대기 · 기업 관리자', company: PENDING_SIGNUP_COMPANY.name, group: '로그인 불가', kind: 'companyAdmin', email: PENDING_SIGNUP_COMPANY.email, tone: 'rose' },
   { no: 12, what: '승인 대기 · 기업 회원', company: JOINED_ONLY_COMPANY.name, group: '로그인 불가', kind: 'companyMember', email: JOINED_ONLY_COMPANY.pendingMember.email, tone: 'rose' },
 ];

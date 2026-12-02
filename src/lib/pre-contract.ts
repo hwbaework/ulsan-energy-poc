@@ -30,6 +30,7 @@ export const PRE_CONTRACT_MENU = new Set<string>([
   '/org', // 기업 정보
   '/org/settings', // 설정
   '/org/profile', // 내 계정
+  '/platform/users', // 회원 관리 — 기업 관리자만(메뉴에서 거른다). 계약 전에도 직원 가입을 검토해야 한다
   '/platform/notification-settings', // 알림 설정
 ]);
 

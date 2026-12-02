@@ -4,7 +4,6 @@ export interface Role {
   code?: string;
   description?: string;
   defaultPath?: string;
-  system?: boolean;
 }
 
 export interface RoleMenu {
@@ -22,9 +21,3 @@ export interface AssignRoleRequest {
   roleId: number;
 }
 
-export interface AssignMenuRequest {
-  menuId: number;
-  canRead?: boolean;
-  canWrite?: boolean;
-  canDelete?: boolean;
-}

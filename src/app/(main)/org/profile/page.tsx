@@ -12,17 +12,14 @@ import { useToastStore } from '@/stores/useToastStore';
 import { getApiClient } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
 import { useMe } from '@/hooks/auth/useAuth';
+import { useMyAccount } from '@/hooks/org/useCompanyRole';
 
 import { LIMIT } from '@/lib/field-limits';
-const ROLE_LABEL: Record<string, string> = {
-  SYSTEM_ADMIN: '운영',
-  COMPANY: '일반',
-  POWER_OPERATOR: '일반',
-  CONSUMER_MANAGER: '일반',
-  SPC_OPERATOR: '운영',
-};
+import { formatPhone } from '@/lib/validation';
 
 export default function OrgProfilePage() {
+  // 계정 유형(플랫폼 관리자 / 기업 관리자 / 기업 회원) — 화면 위 계정 표시와 같은 값. 칸 이름은 회원 관리와 같게 '계정 유형'(2026-12-02 사용자, 전에는 '역할')
+  const myAccount = useMyAccount();
   // /org/* 직행 시 스토어가 비므로 서버 /me로 보강
   const storeUser = useAuthStore((s) => s.user);
   const { data: me } = useMe();
@@ -132,9 +129,9 @@ export default function OrgProfilePage() {
               <p className="text-sm text-white">{(user as any)?.companyName || '-'}</p>
             </div>
             <div>
-              <p className="block text-sm font-medium text-accent mb-1.5">역할</p>
+              <p className="block text-sm font-medium text-accent mb-1.5">계정 유형</p>
               <p className="text-sm text-white">
-                {((user as any)?.roles ?? []).map((r: string) => ROLE_LABEL[r] ?? r).join(', ') || '-'}
+                {myAccount.line || '-'}
               </p>
             </div>
           </div>
@@ -145,7 +142,7 @@ export default function OrgProfilePage() {
             onChange={(e) => setDepartment(e.target.value)}
             placeholder="예: 운영팀"
           />
-          <Input maxLength={LIMIT.phone} label="연락처" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="010-0000-0000" />
+          <Input maxLength={LIMIT.phone} label="연락처" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} placeholder="010-0000-0000" />
         </div>
       </SectionCard>
 

@@ -42,9 +42,9 @@ import {
 import { ToastContainer } from '@/components/ui/Toast';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useTradingPocStore } from '@/stores/useTradingPocStore';
+import { useIsCompanyAdmin } from '@/hooks/org/useCompanyRole';
 import { FACILITY_ONLY_HOME, PRE_CONTRACT_HOME, PRE_CONTRACT_MENU, hasEverContracted, hasEverPpa, isFacilityOnly, isFacilityOnlyBlocked, isPpaOnlyPath, isPreContractPath } from '@/lib/pre-contract';
 import { useMyAccount } from '@/hooks/org/useCompanyRole';
-import { canReadMenuPath } from '@/mocks/poc/adminFixtures';
 import { getPersona, usePersonaOverride, PERSONA_HOME, type Persona } from '@/lib/persona';
 import { cn } from '@/lib/utils';
 import { useMe, useMyMenus, useSignOut } from '@/hooks/auth/useAuth';
@@ -167,6 +167,9 @@ const RE100_COMPANY_CHILDREN: GnbChild[] = [
   RE100_EDU(false),
 ];
 
+/** 기업 계정의 회원 관리 — 관리자의 회원 관리와 같은 화면이고 기업 관리자에게만 연다(자기 기업 회원만 보인다) */
+const COMPANY_MEMBERS_PATH = '/platform/users';
+
 const GNB_ITEMS: GnbItem[] = [
   /* ══ ① 통합관제 CONTROL — WBS 1.x ══ */
   {
@@ -266,6 +269,7 @@ const GNB_ITEMS: GnbItem[] = [
       { to: '/org', icon: Building2, label: '기업 정보', section: '설정', end: true },
       { to: '/org/settings', icon: Settings, label: '설정', section: '설정' },
       { to: '/org/profile', icon: User, label: '내 계정', section: '설정' },
+      { to: COMPANY_MEMBERS_PATH, icon: Users, label: '회원 관리', section: '회원' }, // 기업 관리자만 — 자기 기업의 회원(2026-12-02 사용자)
       { to: '/platform/notification-settings', icon: Bell, label: '알림 설정', section: '시스템' }, // 계정마다 받을 알림(2026-11-09)
     ],
   },
@@ -842,6 +846,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     const list = ((changesData as any) ?? []) as any[];
     return (Array.isArray(list) ? list : []).filter((c) => c.status === 'REQUESTED').length;
   }, [changesData]);
+  const isCompanyAdmin = useIsCompanyAdmin();
   const activeChildren = useMemo(() => {
     if (!resolvedChildren) return undefined;
     const isTradingGnb = activeGnb?.menuCode === 'RE100';
@@ -855,16 +860,13 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     if (facilityOnly) children = children.filter((ch) => !isFacilityOnlyBlocked(ch.to));
     // 자가소비만 계약한 기업 — 수익·정산을 뺀다
     if (noPpa) children = children.filter((ch) => !isPpaOnlyPath(ch.to));
-    // 관리자 쪽은 역할 · 권한의 메뉴 권한(조회)이 없는 메뉴를 숨긴다 — 관리자 역할은 전부(최고 관리자 따로 없음, 2026-11-24)
-    if (persona === 'admin') {
-      const roles = user?.roles ?? [];
-      children = children.filter((c) => canReadMenuPath(roles, c.to));
-    }
+    // 기업 회원에게는 회원 관리가 없다 — 기업 관리자만
+    if (persona !== 'admin' && !isCompanyAdmin) children = children.filter((ch) => ch.to !== COMPANY_MEMBERS_PATH);
     if (pendingChangeCount > 0) {
       children = children.map((c) => (c.to === '/platform/trading/approvals' ? { ...c, badge: pendingChangeCount } : c));
     }
     return children;
-  }, [resolvedChildren, activeGnb, hasLease, hasDirect, persona, pendingChangeCount, user?.roles, preContract, facilityOnly, noPpa]);
+  }, [resolvedChildren, activeGnb, hasLease, hasDirect, persona, pendingChangeCount, preContract, facilityOnly, noPpa, isCompanyAdmin]);
   const hasSidebar = !!activeChildren && activeChildren.length > 0;
   const isFullscreenMap = FULLSCREEN_MAP_PATHS.includes(pathname);
   const isIframe = IFRAME_PATHS.includes(pathname);

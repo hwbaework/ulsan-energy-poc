@@ -23,6 +23,7 @@ import { localNow } from '@/stores/useBillingStore';
 import { useHydrateTradingPoc, useTradingPocStore } from '@/stores/useTradingPocStore';
 
 import { LIMIT } from '@/lib/field-limits';
+import { formatPhone } from '@/lib/validation';
 import { AddressInput } from '@/components/ui/AddressInput';
 const REQUIRED_FIELDS: (keyof CompanyFields)[] = ['name', 'representativeName', 'bizType', 'bizCategory', 'address'];
 
@@ -283,7 +284,7 @@ export default function OrgInfoPage() {
           </InfoField>
           <InfoField label="연락처">
             {editing ? (
-              <Input maxLength={LIMIT.phone} value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+              <Input maxLength={LIMIT.phone} value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: formatPhone(e.target.value) }))} />
             ) : (
               <p className="text-sm text-white tabular-nums">{company?.phone ?? '-'}</p>
             )}

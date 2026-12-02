@@ -25,9 +25,10 @@ npm run deploy     # build + wrangler deploy (Cloudflare 로그인 필요)
 
 | 역할 | 계정(표시용) | 랜딩 |
 | --- | --- | --- |
-| 관리자 | admin@test.com | `/monitoring` (통합관제 지도) |
-| 전기사용자 | consumer@test.com | `/consumer` (수용가 대시보드) |
-| 발전사업자 | operator@test.com | `/dashboard` (발전 대시보드) |
+| 관리자 | admin@test.com | `/dashboard` (대시보드) |
+| 계약 있는 기업 | consumer@test.com | `/dashboard` (대시보드) |
+| 계약 없는 기업 | yoon@yeocheontech.co.kr | `/consulting` (컨설팅 홈, `src/lib/pre-contract.ts`) |
+| 설비만 있는 기업 | fuelcell@test.com | `/monitoring/plant` (자기 설비 상세) |
 
 ## 전력거래 흐름 (RE100 › 전력거래, 2026-10-02)
 

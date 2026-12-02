@@ -15,15 +15,15 @@ import { useToastStore } from '@/stores/useToastStore';
  * 가입 검토 — 가입 신청(대기) 계정을 등록증 · 신청 내용과 함께 보고 승인 / 반려.
  * 2026-11-09 승인 관리 메뉴를 없애면서 기업 관리(대기 기업) · 회원 관리(대기 회원)로 옮김. 상세 화면 없음.
  * 계정 유형: 기업 관리자(기업의 첫 계정, 기업도 함께 승인) / 기업 회원(기존 기업 소속, 기업이 승인돼 있어야 함)
- * 역할: 기업 계정은 '기업' 하나(발전사업자 · 전기사용자로 나누지 않는다, 2026-11-25 사용자), SPC·운영사 소속만 관리자
+ * 안쪽 코드(role.code): 기업 계정은 COMPANY 하나, SPC·운영사 소속만 SYSTEM_ADMIN — 화면을 가르는 값이고 화면에 보이지 않는다(역할 = 계정 유형, 2026-12-02 사용자)
  */
 
 export type AccountType = 'COMPANY_ADMIN' | 'COMPANY_MEMBER';
 const TYPE_LABEL: Record<AccountType, string> = { COMPANY_ADMIN: '기업 관리자', COMPANY_MEMBER: '기업 회원' };
 
-function roleOfCompany(businessTypes: string[] = []): { code: string; label: string } {
-  if (businessTypes.some((t) => t.includes('SPC') || t.includes('운영사'))) return { code: 'SYSTEM_ADMIN', label: '운영' };
-  return { code: 'COMPANY', label: '일반' };
+function roleOfCompany(businessTypes: string[] = []): { code: string } {
+  if (businessTypes.some((t) => t.includes('SPC') || t.includes('운영사'))) return { code: 'SYSTEM_ADMIN' };
+  return { code: 'COMPANY' };
 }
 
 export interface Applicant {
@@ -35,7 +35,7 @@ export interface Applicant {
   companyId?: number;
   company: string;
   companyStatus?: string;
-  role: { code: string; label: string };
+  role: { code: string };
   date: string;
   department?: string;
 }
@@ -163,7 +163,6 @@ export function SignupReviewModal({ applicant, companies, onClose }: { applicant
               {row('연락처', applicant.phone)}
               {row('부서', applicant.department ?? '')}
               {row('계정 유형', TYPE_LABEL[applicant.type])}
-              {row('역할', applicant.role.label)}
               {row('신청일', applicant.date)}
             </dl>
           </div>
