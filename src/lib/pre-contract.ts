@@ -57,8 +57,29 @@ export function hasEverContracted(contracts: Contract[], companyId: number | nul
  * 태양광 계약이 생기면(승인) 다른 기업과 같이 전부 열린다.
  */
 export const FACILITY_ONLY_HOME = '/monitoring/plant';
-const FACILITY_ONLY_BLOCKED = ['/dashboard', '/control/predictive', '/control/safety', '/monitoring/reports'];
+const FACILITY_ONLY_BLOCKED = [
+  '/dashboard',
+  '/control/predictive',
+  '/control/safety',
+  '/monitoring/reports',
+  // RE100 — 계약이 있어야 내용이 생기는 화면은 계약 전 기업처럼 닫는다. 거래 신청 · 거래 이력 · 컨설팅 · 무료진단 · 교육은 연다(2026-12-02 사용자)
+  ...PRE_CONTRACT_BLOCKED,
+  '/generator/ppa/contracts', // 내 계약
+  '/generator/ppa/direct', // 수익·정산
+  '/generator/ppa/documents', // 문서 관리(전력거래)
+];
 export const isFacilityOnlyBlocked = (pathname: string) => FACILITY_ONLY_BLOCKED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+/**
+ * 수익·정산(세금계산서 · 청구서)은 PPA 계약이 있는 기업만 — 자가소비는 매달 내는 돈이 없다(2026-12-02 사용자).
+ * PPA 계약(진행 중 · 해지)이 한 번도 없으면 메뉴에서 빼고, 주소로 들어와도 처음 화면으로 돌려보낸다(app/(main)/layout.tsx).
+ */
+export const PPA_ONLY_PATH = '/generator/ppa/direct';
+export const isPpaOnlyPath = (pathname: string) => pathname === PPA_ONLY_PATH || pathname.startsWith(`${PPA_ONLY_PATH}/`);
+export function hasEverPpa(contracts: Contract[], companyId: number | null | undefined): boolean {
+  if (companyId == null) return false;
+  return contracts.some((c) => c.consumerCompanyId === companyId && c.kind === 'ONSITE' && (c.status === 'ACTIVE' || c.status === 'TERMINATED'));
+}
+
 export function isFacilityOnly(contracts: Contract[], companyId: number | null | undefined): boolean {
   if (facilityPlantOf(companyId) === undefined) return false;
   return !contracts.some((c) => c.consumerCompanyId === companyId && (c.status === 'ACTIVE' || c.status === 'TERMINATED'));

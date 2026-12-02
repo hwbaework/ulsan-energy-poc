@@ -42,7 +42,7 @@ import {
 import { ToastContainer } from '@/components/ui/Toast';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useTradingPocStore } from '@/stores/useTradingPocStore';
-import { FACILITY_ONLY_HOME, PRE_CONTRACT_HOME, PRE_CONTRACT_MENU, hasEverContracted, isFacilityOnly, isFacilityOnlyBlocked, isPreContractPath } from '@/lib/pre-contract';
+import { FACILITY_ONLY_HOME, PRE_CONTRACT_HOME, PRE_CONTRACT_MENU, hasEverContracted, hasEverPpa, isFacilityOnly, isFacilityOnlyBlocked, isPpaOnlyPath, isPreContractPath } from '@/lib/pre-contract';
 import { useMyAccount } from '@/hooks/org/useCompanyRole';
 import { canReadMenuPath } from '@/mocks/poc/adminFixtures';
 import { getPersona, usePersonaOverride, PERSONA_HOME, type Persona } from '@/lib/persona';
@@ -802,6 +802,11 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (facilityOnly && isFacilityOnlyBlocked(pathname)) router.replace(FACILITY_ONLY_HOME);
   }, [facilityOnly, pathname, router]);
+  // PPA 계약이 없는 기업(자가소비만) — 수익·정산(세금계산서 · 청구서)은 없다. 주소로 들어와도 처음 화면으로(lib/pre-contract)
+  const noPpa = persona !== 'admin' && tradeReady && !!user && !preContract && !facilityOnly && !hasEverPpa(tradeContracts, user.companyId);
+  useEffect(() => {
+    if (noPpa && isPpaOnlyPath(pathname)) router.replace(PERSONA_HOME[persona]);
+  }, [noPpa, pathname, router, persona]);
 
   const visibleItems = useMemo(() => {
     let items = filterByPersona(GNB_ITEMS, persona);
@@ -848,6 +853,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     if (preContract) children = children.filter((ch) => PRE_CONTRACT_MENU.has(ch.to));
     // 설비만 있는 기업 — 태양광용 화면은 왼쪽 메뉴에서도 뺀다
     if (facilityOnly) children = children.filter((ch) => !isFacilityOnlyBlocked(ch.to));
+    // 자가소비만 계약한 기업 — 수익·정산을 뺀다
+    if (noPpa) children = children.filter((ch) => !isPpaOnlyPath(ch.to));
     // 관리자 쪽은 역할 · 권한의 메뉴 권한(조회)이 없는 메뉴를 숨긴다 — 관리자 역할은 전부(최고 관리자 따로 없음, 2026-11-24)
     if (persona === 'admin') {
       const roles = user?.roles ?? [];
@@ -857,14 +864,15 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       children = children.map((c) => (c.to === '/platform/trading/approvals' ? { ...c, badge: pendingChangeCount } : c));
     }
     return children;
-  }, [resolvedChildren, activeGnb, hasLease, hasDirect, persona, pendingChangeCount, user?.roles, preContract, facilityOnly]);
+  }, [resolvedChildren, activeGnb, hasLease, hasDirect, persona, pendingChangeCount, user?.roles, preContract, facilityOnly, noPpa]);
   const hasSidebar = !!activeChildren && activeChildren.length > 0;
   const isFullscreenMap = FULLSCREEN_MAP_PATHS.includes(pathname);
   const isIframe = IFRAME_PATHS.includes(pathname);
 
   // 기업 계정은 계약 이력을 확인한 뒤에 그린다 — 계약 전 기업에게 막힌 화면이 잠깐이라도 보이지 않게
   const waitingTrade = persona !== 'admin' && !tradeReady;
-  const blockedHere = (preContract && !isPreContractPath(pathname)) || (facilityOnly && isFacilityOnlyBlocked(pathname));
+  const blockedHere =
+    (preContract && !isPreContractPath(pathname)) || (facilityOnly && isFacilityOnlyBlocked(pathname)) || (noPpa && isPpaOnlyPath(pathname));
   if (!hydrated || !authHydrated || !user || waitingTrade || blockedHere) {
     return <div className="min-h-screen app-backdrop" />;
   }
