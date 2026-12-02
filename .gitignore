@@ -6,7 +6,7 @@ dist-ssr
 .next-30*
 *.local
 
-# .env 는 커밋한다 — Mapbox 공개 토큰(pk., 사용 도메인 제한)만 있어 배포 빌드가 그대로 읽는다
+# .env 는 커밋한다 — 브라우저에 실리는 공개용 값만(Mapbox 공개 토큰 pk. · 포트원 상점 아이디 · 채널 키)이라 배포 빌드가 그대로 읽는다. 시크릿은 .env.local
 .env.*
 !.env.example
 

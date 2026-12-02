@@ -7,8 +7,8 @@
  *  3. (아직 없음) 서버가 API Secret 으로 인증 결과(이름 · CI 등)를 조회해 회원과 맞는지 본다. POC 는 창이 성공으로 끝났는지만 본다
  *     — 회원은 화면에 넣은 이름(아이디) + 휴대폰 번호로 찾는다. API Secret 은 프런트 · 채팅 · 깃에 두지 않는다.
  *
- * 키는 .env.local 의 NEXT_PUBLIC_PORTONE_STORE_ID(상점 아이디) · NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY(채널 키) — 둘 다 브라우저에 실리는 공개용 값.
- * 지금 채널은 '테스트 연동'(계약 전 공용 테스트 상점)이다. 배포 빌드에도 같은 두 변수가 있어야 창이 뜬다.
+ * 키는 .env(커밋한다) 의 NEXT_PUBLIC_PORTONE_STORE_ID(상점 아이디) · NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY(채널 키) — 둘 다 브라우저에 실리는 공개용 값.
+ * 지금 채널은 '테스트 연동'(계약 전 공용 테스트 상점)이다. 깃에 올라가는 .env 에 있어 어디서 빌드하든 창이 뜬다.
  */
 import { EXTERNAL } from '@/lib/external-services';
 
