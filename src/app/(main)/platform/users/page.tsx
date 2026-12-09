@@ -94,7 +94,7 @@ export default function UsersPage() {
   const deleteUserMut = useDeleteUser();
   const resetPasswordMut = useResetPassword();
 
-  // 가입 대기 회원 — 줄에서 바로 가입 검토(승인 관리 메뉴를 없애고 옮김, 2026-11-09)
+  // 가입 대기 기업 회원 — 줄에서 바로 가입 검토(승인 관리 메뉴를 없애고 옮김, 2026-11-09). 기업 가입(기업 관리자)은 기업 관리에서
   const signup = useSignupApplicants();
   const [reviewSignup, setReviewSignup] = useState<Applicant | null>(null);
 
@@ -192,9 +192,12 @@ export default function UsersPage() {
       render: (row) =>
         row.status === 'PENDING' ? (
           <div className="flex items-center justify-end gap-1">
-            <Button size="sm" onClick={() => setReviewSignup(signup.byUser(row.id) ?? null)} disabled={!signup.byUser(row.id)}>
-              가입 검토
-            </Button>
+            {/* 회원 관리에서는 기업 회원의 가입만 검토한다. 기업 관리자(기업의 첫 계정)는 기업 가입이라 기업 관리에서 등록증과 함께 검토한다(2026-12-02 사용자) */}
+            {row.accountType === 'COMPANY_MEMBER' && (
+              <Button size="sm" onClick={() => setReviewSignup(signup.byUser(row.id) ?? null)} disabled={!signup.byUser(row.id)}>
+                가입 검토
+              </Button>
+            )}
             <button
               type="button"
               onClick={(e) => {

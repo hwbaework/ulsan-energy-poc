@@ -117,6 +117,10 @@ export function SignupReviewModal({ applicant, companies, onClose }: { applicant
     }
   };
 
+  // 기업 회원의 가입 — 사업자등록증은 기업의 첫 계정(기업 관리자)이 올린 것이고 기업은 이미 승인돼 있다.
+  // 등록증 · 기업 상세 없이 신청자와 소속 기업 이름만 본다(2026-12-02 사용자: 회원이 사업자등록증을 올리지 않는다)
+  const isMember = applicant.type === 'COMPANY_MEMBER';
+
   const row = (k: string, v: string) => (
     <div key={k} className="grid grid-cols-[110px_1fr] gap-3 py-2">
       <dt className="text-slate-400">{k}</dt>
@@ -129,7 +133,7 @@ export function SignupReviewModal({ applicant, companies, onClose }: { applicant
       open
       onClose={onClose}
       title={`가입 검토 · ${applicant.company || applicant.name}`}
-      size="xl"
+      size={isMember ? 'md' : 'xl'}
       footer={
         rejecting ? (
           <div className="flex justify-end gap-2">
@@ -152,8 +156,8 @@ export function SignupReviewModal({ applicant, companies, onClose }: { applicant
         )
       }
     >
-      <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
-        <LicenseBox fileUrl={c.licenseFileUrl} fileName={c.licenseFileName ?? `사업자등록증_${c.name ?? applicant.company}`} />
+      <div className={isMember ? '' : 'grid gap-5 lg:grid-cols-[1.1fr_1fr]'}>
+        {!isMember && <LicenseBox fileUrl={c.licenseFileUrl} fileName={c.licenseFileName ?? `사업자등록증_${c.name ?? applicant.company}`} />}
         <div className="space-y-4 text-sm">
           <div>
             <p className="mb-1 font-semibold text-white">신청자</p>
@@ -170,6 +174,8 @@ export function SignupReviewModal({ applicant, companies, onClose }: { applicant
             <p className="mb-1 font-semibold text-white">소속 기업</p>
             <dl className="divide-y divide-white/[0.06]">
               {row('기업명', c.name ?? applicant.company)}
+              {!isMember && (
+                <>
               {row('사업자등록번호', c.businessNumber)}
               {row('대표자', c.representativeName)}
               {row('업태', c.bizType)}
@@ -177,6 +183,8 @@ export function SignupReviewModal({ applicant, companies, onClose }: { applicant
               {row('기업 연락처', c.phone)}
               {row('기업 주소', c.address)}
               {row('기업 상태', c.status === 'ACTIVE' ? '활성' : c.status === 'PENDING' ? '대기' : c.status === 'SUSPENDED' ? '정지' : c.status)}
+                </>
+              )}
             </dl>
           </div>
           {blocked && <p className="text-amber-300">소속 기업의 기업 관리자 가입이 먼저 승인돼야 합니다</p>}

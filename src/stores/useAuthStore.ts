@@ -135,6 +135,17 @@ export function checkLogin(email: string, password: string): string | null {
   return null;
 }
 
+/**
+ * 이미 로그인해 있는 계정이 지금도 들어올 수 있는지 — 가입 승인 대기 · 정지(회원 또는 소속 기업)면 false.
+ * 로그인 상태는 브라우저에 남아서, 로그인한 뒤에 상태가 바뀐 계정(승인 대기로 돌아간 시드 회원 등)이 그대로 들어와 있을 수 있다 — 화면에 들어올 때마다 다시 본다
+ */
+export function canStayLoggedIn(email: string): boolean {
+  const m = memberOf(email);
+  if (!m) return true;
+  const company = COMPANIES.find((c) => c.id === m.companyId);
+  return m.status === 'ACTIVE' && (!company || company.status === 'ACTIVE');
+}
+
 /** 회원 목록의 사람으로 로그인 계정을 만든다 — 테스트 계정에 없는 회원(새로 가입해 승인된 사람 포함)도 자기 기업으로 들어가게 */
 function accountOfMember(email: string): { role: PocRole; user: User } | undefined {
   const m = memberOf(email);

@@ -40,7 +40,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { ToastContainer } from '@/components/ui/Toast';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { useAuthStore, canStayLoggedIn } from '@/stores/useAuthStore';
 import { useTradingPocStore } from '@/stores/useTradingPocStore';
 import { useIsCompanyAdmin } from '@/hooks/org/useCompanyRole';
 import { FACILITY_ONLY_HOME, PRE_CONTRACT_HOME, PRE_CONTRACT_MENU, hasEverContracted, hasEverPpa, isFacilityOnly, isFacilityOnlyBlocked, isPpaOnlyPath, isPreContractPath } from '@/lib/pre-contract';
@@ -762,9 +762,19 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   // POC 인증 가드 — localStorage 복원 후 로그인 정보가 없으면 /login 으로 이동 (middleware 대체)
   const authHydrated = useAuthStore((s) => s.hydrated);
   const router = useRouter();
+  const logoutStore = useAuthStore((s) => s.logout);
   useEffect(() => {
-    if (authHydrated && !user) router.replace('/login');
-  }, [authHydrated, user, router]);
+    if (!authHydrated) return;
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+    // 로그인해 둔 계정이 가입 승인 대기 · 정지가 됐으면 내보낸다 — 로그인 화면에서만 막으면 남아 있던 로그인으로 그대로 들어온다
+    if (user.email && !canStayLoggedIn(user.email)) {
+      logoutStore();
+      router.replace('/login');
+    }
+  }, [authHydrated, user, router, logoutStore]);
 
   const { data: contractsData } = usePpaContracts();
   const { data: leaseData } = useVolumeContracts();

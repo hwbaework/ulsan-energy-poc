@@ -9,7 +9,6 @@
  * Alt + 1 = 지금 탭의 칸에 샘플 회원 값 채우기(lib/demo-shortcuts).
  */
 import { Suspense, useEffect, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Input } from '@/components/ui/Input';
@@ -50,14 +49,12 @@ function FindAccount() {
   const [idFound, setIdFound] = useState(false);
   return (
     <div className="animate-[fadeIn_400ms_ease-out]">
-      <div className="mb-10 text-center">
-        <Image src="/images/logo.png" alt="ESG 에너지 플랫폼" width={160} height={40} className="mx-auto mb-3" priority />
-        <h1 className="text-2xl font-bold text-white">ESG 에너지 플랫폼</h1>
+      {/* 회원가입과 같은 틀(2026-12-09 사용자) — 화면 이름은 칸 위에, 그 아래(회원가입의 단계 자리)에 탭, 칸 안에는 입력만 */}
+      <div className="mb-8 text-center">
+        <h1 className="text-2xl font-bold text-white">아이디 · 비밀번호 찾기</h1>
       </div>
-      <div className="rounded-2xl bg-[#0d1520]/80 p-8 ring-1 ring-white/[0.08] shadow-elevation-4 backdrop-blur-sm">
-        <h2 className="mb-6 text-lg font-semibold text-white">아이디 · 비밀번호 찾기</h2>
-        <div className="mb-6 flex gap-1 rounded-xl bg-white/[0.04] p-1.5 ring-1 ring-white/[0.06]">
-          {(
+      <div className="mb-6 flex gap-1 rounded-xl bg-white/[0.04] p-1.5 ring-1 ring-white/[0.06]">
+        {(
             [
               ['id', '아이디 찾기'],
               ['password', '비밀번호 찾기'],
@@ -78,7 +75,8 @@ function FindAccount() {
               {label}
             </button>
           ))}
-        </div>
+      </div>
+      <div className="rounded-2xl bg-[#0d1520]/80 p-8 ring-1 ring-white/[0.08] shadow-elevation-4 backdrop-blur-sm">
         {/* 탭을 바꾸면 입력 · 인증을 처음부터 */}
         {tab === 'id' ? <FindId key="id" onFound={() => setIdFound(true)} onGoPassword={() => { setTab('password'); setIdFound(false); }} /> : <ResetPassword key="password" />}
         {/* 회원가입 첫 화면의 [돌아가기]와 같은 버튼 · 같은 글자(2026-12-02 사용자: '로그인으로'는 붙이지 않는다) */}
