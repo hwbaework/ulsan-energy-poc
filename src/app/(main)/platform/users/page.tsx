@@ -64,6 +64,10 @@ export default function UsersPage() {
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editDept, setEditDept] = useState('');
+  // 계정 유형 — 회원 수정에서 기업 회원 ↔ 기업 관리자로 바꾼다(2026-12-10 사용자: 기업 관리자가 한 명이 아닐 수도 있다). 플랫폼 관리자는 모든 기업의 회원, 기업 관리자는 자기 기업의 회원.
+  // 플랫폼 관리자 회원의 유형은 못 바꾸고, 기업 관리자는 자기 자신의 유형을 못 바꾼다(삭제와 같은 규칙)
+  const canEditType = (row: UserRow) => row.accountType !== 'ADMIN' && (isAdmin || row.email !== me?.email);
+  const [editType, setEditType] = useState<AccountType>('COMPANY_MEMBER');
 
   const [deleteRow, setDeleteRow] = useState<UserRow | null>(null);
   const [resetRow, setResetRow] = useState<UserRow | null>(null);
@@ -133,6 +137,7 @@ export default function UsersPage() {
     setEditName(row.name);
     setEditPhone(row.phone);
     setEditDept(row.department);
+    setEditType(row.accountType);
   }
 
   const allColumns: Column<UserRow>[] = [
@@ -369,7 +374,15 @@ export default function UsersPage() {
                 <KeyRound size={14} className="mr-1" /> 비밀번호 초기화
               </Button>
             </div>
-            <Input maxLength={LIMIT.personName} label="이름" value={editName} onChange={(e) => setEditName(e.target.value)} />
+            {/* 이름 옆에 계정 유형(2026-12-10 사용자) — 못 바꾸는 줄(플랫폼 관리자 회원 · 기업 관리자 자기 자신)은 칸이 없고 이름이 한 줄을 다 쓴다 */}
+            {canEditType(editRow) ? (
+              <div className="grid grid-cols-2 gap-3">
+                <Input maxLength={LIMIT.personName} label="이름" value={editName} onChange={(e) => setEditName(e.target.value)} />
+                <Select label="계정 유형" value={editType} onChange={(e) => setEditType(e.target.value as AccountType)} options={COMPANY_TYPE_OPTIONS} />
+              </div>
+            ) : (
+              <Input maxLength={LIMIT.personName} label="이름" value={editName} onChange={(e) => setEditName(e.target.value)} />
+            )}
             <div className="grid grid-cols-2 gap-3">
               <Input maxLength={LIMIT.phone} label="연락처" value={editPhone} onChange={(e) => setEditPhone(formatPhone(e.target.value))} />
               <Input maxLength={LIMIT.department} label="부서" value={editDept} onChange={(e) => setEditDept(e.target.value)} />
@@ -381,8 +394,15 @@ export default function UsersPage() {
               <Button
                 disabled={updateUserMut.isPending}
                 onClick={async () => {
+                  const typeChanged = canEditType(editRow) && editType !== editRow.accountType;
+                  // 기업 관리자를 기업 회원으로 바꿀 때 — 그 기업에 다른 기업 관리자(활성)가 없으면 막는다(회원 가입을 검토할 사람이 없어진다)
+                  if (typeChanged && editType === 'COMPANY_MEMBER' && !users.some((u) => u.id !== editRow.id && u.companyId === editRow.companyId && u.accountType === 'COMPANY_ADMIN' && u.status === 'ACTIVE')) {
+                    showToast('error', `${editRow.company}의 기업 관리자가 한 명은 있어야 합니다`);
+                    return;
+                  }
                   try {
                     const profileChanged =
+                      typeChanged ||
                       editName !== editRow.name ||
                       (editPhone || '') !== (editRow.phone || '') ||
                       (editDept || '') !== (editRow.department || '');
@@ -394,6 +414,7 @@ export default function UsersPage() {
                           name: editName,
                           phone: editPhone || undefined,
                           department: editDept || undefined,
+                          ...(typeChanged ? { accountType: editType } : {}),
                         },
                       });
                     }

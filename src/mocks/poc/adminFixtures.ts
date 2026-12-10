@@ -311,6 +311,20 @@ registerMock(/^\/users$/, ({ body }) => {
   persistAll();
   return u;
 }, 'POST');
+// 회원 수정 — 이름 · 연락처 · 부서 · 계정 유형(기업 회원 ↔ 기업 관리자). 전에는 수정 요청이 아래 조회 줄에 걸려 값이 바뀌지 않았다(2026-12-10)
+registerMock(/^\/users\/(\d+)$/, ({ match, body }) => {
+  const u = USERS.find((x) => x.id === Number(match[1]));
+  if (u && body && typeof body === 'object') {
+    const d = body as Record<string, unknown>;
+    if (typeof d.name === 'string') u.name = d.name;
+    u.phone = typeof d.phone === 'string' ? d.phone : '';
+    u.department = typeof d.department === 'string' ? d.department : '';
+    if (u.accountType !== 'ADMIN' && (d.accountType === 'COMPANY_ADMIN' || d.accountType === 'COMPANY_MEMBER')) u.accountType = d.accountType;
+    u.updatedAt = new Date().toISOString().slice(0, 19);
+  }
+  persistAll();
+  return u ?? USERS[0];
+}, 'PUT');
 registerMock(/^\/users\/(\d+)$/, ({ match }) => USERS.find((u) => u.id === Number(match[1])) ?? USERS[0]);
 registerMock(/^\/users\/(\d+)\/activate$/, ({ match }) => setUserStatus(Number(match[1]), 'ACTIVE'), 'PATCH');
 registerMock(/^\/users\/(\d+)\/suspend$/, ({ match }) => setUserStatus(Number(match[1]), 'SUSPENDED'), 'PATCH');

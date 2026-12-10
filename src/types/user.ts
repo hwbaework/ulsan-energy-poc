@@ -41,6 +41,8 @@ export interface UpdateUserRequest {
   phone?: string;
   position?: string;
   department?: string;
+  /** 계정 유형 — 플랫폼 관리자가 회원 수정에서 기업 회원 ↔ 기업 관리자로 바꾼다(2026-12-10) */
+  accountType?: 'ADMIN' | 'COMPANY_ADMIN' | 'COMPANY_MEMBER';
 }
 
 export interface UserListParams {
