@@ -123,7 +123,8 @@ export function Modal({ open, onClose, title, size = 'md', children, footer }: M
             </button>
           </div>
         )}
-        <div className={cn('min-h-0 flex-1 overflow-y-auto px-6', title ? 'pb-5' : 'py-6')}>{children}</div>
+        {/* 제목이 있어도 위에 1px — 본문 맨 위 줄의 테두리(ring)가 스크롤 칸 경계에 잘리지 않게(2026-12-10 사용자) */}
+        <div className={cn('min-h-0 flex-1 overflow-y-auto px-6', title ? 'pt-px pb-5' : 'py-6')}>{children}</div>
         {footer && (
           <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-white/[0.06] px-6 py-4">{footer}</div>
         )}
