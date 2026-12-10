@@ -73,10 +73,11 @@ export function SettleAccountCard({
     }
   };
 
-  const row = (k: string, v: ReactNode) => (
-    <div className="grid grid-cols-[120px_1fr] items-center gap-3 py-2.5">
-      <dt className="text-sm text-slate-400">{k}</dt>
-      <dd className="text-sm tabular-nums text-white">{v || '-'}</dd>
+  // 보기 칸 — 수정할 때의 칸과 같은 자리 · 같은 모양(이름 위, 값 아래). 수정은 가로, 보기는 세로이던 것을 가로로 맞춤(2026-12-10 사용자)
+  const cell = (k: string, v: ReactNode) => (
+    <div className="space-y-1.5">
+      <span className="block text-sm font-medium text-accent">{k}</span>
+      <p className="flex h-10 items-center text-sm tabular-nums text-white">{v || '-'}</p>
     </div>
   );
 
@@ -102,7 +103,7 @@ export function SettleAccountCard({
       }
     >
       {editing ? (
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-4">
           <Select
             label="은행"
             options={BANKS.map((b) => ({ value: b, label: b }))}
@@ -121,14 +122,15 @@ export function SettleAccountCard({
             <span className="block text-sm font-medium text-accent">예금주</span>
             <p className="flex h-10 items-center text-sm text-white">{companyName}</p>
           </div>
+          {cell('받는 날', '매달 15일')}
         </div>
       ) : (
-        <dl className="divide-y divide-white/[0.06]">
-          {row('은행', account?.bank)}
-          {row('계좌번호', account?.number)}
-          {row('예금주', account?.holder)}
-          {row('받는 날', account ? '매달 15일' : '')}
-        </dl>
+        <div className="grid gap-4 sm:grid-cols-4">
+          {cell('은행', account?.bank)}
+          {cell('계좌번호', account?.number)}
+          {cell('예금주', account?.holder)}
+          {cell('받는 날', account ? '매달 15일' : '')}
+        </div>
       )}
     </SectionCard>
   );

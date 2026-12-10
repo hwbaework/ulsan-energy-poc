@@ -43,6 +43,7 @@ import { chargeBilling } from '@/lib/toss-billing';
 import { cardText, cardsOf, localNow, useBillingStore, useHydrateBilling } from '@/stores/useBillingStore';
 import { useIsCompanyAdmin } from '@/hooks/org/useCompanyRole';
 import { useToastStore } from '@/stores/useToastStore';
+import { useHydrateSettleAccount, useSettleAccountStore } from '@/stores/useSettleAccountStore';
 import {
   DATA_INTERVAL,
   itemsOf,
@@ -580,6 +581,10 @@ export function DataConsentScreen() {
   const addToast = useToastStore((s) => s.add);
   const [flow, setFlow] = useState<Dataset | null>(null);
   const [stop, setStop] = useState<Dataset | null>(null);
+  // 정산 계좌가 없으면 판매 동의 전에 등록부터 — 데이터를 쓴 금액이 들어갈 계좌가 있어야 한다(2026-12-10 사용자). 등록은 기업 정보 › 정산 계좌
+  useHydrateSettleAccount();
+  const hasSettleAccount = useSettleAccountStore((s) => !!s.accounts[role.companyId]);
+  const [needAccount, setNeedAccount] = useState(false);
   const mine = role.products.filter((d) => d.ownerCompanyId === role.companyId);
   const usersOf = (id: number) => role.tradesAll.filter((t) => t.datasetId === id && isActive(t)).length;
   const usingOf = (id: number) => role.tradesAll.filter((t) => t.datasetId === id && isActive(t));
@@ -609,6 +614,7 @@ export function DataConsentScreen() {
                 addToast('success', `${d.name} 판매 중지 예약 취소`);
                 return;
               }
+              if (!hasSettleAccount) return setNeedAccount(true);
               setFlow(d);
             }}
           />
@@ -645,6 +651,14 @@ export function DataConsentScreen() {
         />
       </SectionCard>
       {flow && <ConsentFlow d={flow} onClose={() => setFlow(null)} />}
+      <ConfirmDialog
+        open={needAccount}
+        onClose={() => setNeedAccount(false)}
+        onConfirm={() => router.push('/org')}
+        title="정산 계좌 등록"
+        message="정산 계좌가 없습니다. 기업 정보에서 정산 계좌를 등록한 뒤 판매에 동의할 수 있습니다."
+        confirmLabel="기업 정보"
+      />
       <ConfirmDialog
         open={!!stop}
         onClose={() => setStop(null)}
