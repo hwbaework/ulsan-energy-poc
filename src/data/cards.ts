@@ -1,4 +1,5 @@
 import type { CompanyCard } from '@/stores/useBillingStore';
+import { customerKeyOf } from '@/lib/toss-billing';
 
 /**
  * 결제 카드 시드 — 기업마다 법인카드(토스페이먼츠 빌링 데모 값). 기업 번호는 data/companies.ts 와 같다.
@@ -9,7 +10,7 @@ const BIN: Record<string, string> = { 신한: '45181500', KB국민: '94110300', 
 const seedCard = (companyId: number, n: number, cardCompany: string, last4: string, isDefault: boolean, date: string, by: string): CompanyCard => ({
   id: `card-${companyId}-${n}`,
   companyId,
-  customerKey: `company-${companyId}-demo`,
+  customerKey: customerKeyOf(companyId, 'demo'),
   billingKey: `bk_demo_${companyId}_${n}`,
   cardCompany,
   last4,

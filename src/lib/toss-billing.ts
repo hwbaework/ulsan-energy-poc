@@ -60,9 +60,12 @@ function loadSdk(): Promise<TossPaymentsFactory> {
   return loading;
 }
 
-/** 기업마다 고정 customerKey — 토스 규칙(영문 · 숫자 · -_=.@, 2~300자). 추측하기 어렵게 기업 id 뒤에 무작위 꼬리 */
+/**
+ * 기업마다 고정 customerKey — 토스 결제창 규칙: 영문 대소문자 · 숫자 · -_=.@ 로 22자 이상 255자 이하(2026-12-10 결제창이 돌려준 오류 문구 그대로.
+ * 전에는 'company-{id}-{꼬리}'라 20자 안팎이어서 창이 뜨지 않았다). 추측하기 어렵게 기업 id 뒤에 무작위 꼬리. 시드 카드(data/cards)도 이 함수로 만든다
+ */
 export function customerKeyOf(companyId: number, salt: string) {
-  return `company-${companyId}-${salt}`;
+  return `ulsan-energy-company-${companyId}-${salt}`;
 }
 
 /** 카드 등록 창 — 성공하면 토스가 /org/billing/success 로 돌려보낸다(이 함수는 돌아오지 않는다) */
