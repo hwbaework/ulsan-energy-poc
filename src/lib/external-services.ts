@@ -5,7 +5,7 @@
  * | 서비스 | 쓰는 곳 | 키 | 비고 |
  * |---|---|---|---|
  * | 카카오 우편번호 | 기업 주소 검색(components/ui/AddressInput) | 없음(무료) | 2026-11-30 t1.daumcdn.net 종료 → t1.kakaocdn.net |
- * | 토스페이먼츠 결제창 | 결제 카드 등록(lib/toss-billing) | .env.local | 서버 쪽 호출은 scripts/toss-server.cjs |
+ * | 토스페이먼츠 결제창 | 결제 카드 등록(lib/toss-billing) | NEXT_PUBLIC_TOSS_CLIENT_KEY(.env, 테스트 키) · 시크릿 키는 .env.local | 서버 쪽 호출은 scripts/toss-server.cjs — 로컬만. 배포는 창까지 실제, 빌링키 발급은 목업(2026-12-10 클라이언트 키를 .env 로) |
  * | Mapbox 지도 타일 | 통합관제 지도(components/ui/MapboxMapView) | NEXT_PUBLIC_MAPBOX_TOKEN | 토큰이 없으면 Leaflet 로 대신 |
  * | 기상청 특보 | 재난 경보(scripts/toss-server.cjs · worker/index.js) | KMA_AUTH_KEY | 서버 · 워커에서 호출(주소는 그 두 파일에) |
  * | 기상청 방재기상관측(AWS) 매분자료 | 관제 홈 상단의 기온 · 풍향/풍속(lib/weather-now, scripts/toss-server.cjs /weather/now · worker/index.js /api/weather/now) | KMA_AUTH_KEY | 2026-12-01 활용신청 후 연결. 장생포 지점(898, 남구 매암동 — 산단에서 가장 가까운 AWS 지점, 약 3.3 km. 2026-12-01 지점정보 API stn_inf.php?inf=AWS 로 확인해 울산 152 에서 바꿈), 서버 · 워커가 10분 동안 같은 답을 쓴다(너무 자주 부르지 않게). 일출 · 일몰은 API 없이 계산(lib/sun-times) |
