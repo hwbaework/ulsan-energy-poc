@@ -443,7 +443,6 @@ export default function UsersPage() {
               <span className="font-semibold text-white tabular-nums">{RESET_PASSWORD}</span> 로 등록됩니다. 회원은 로그인 후 직접 변경합니다.
             </p>
           </div>
-          <Input maxLength={LIMIT.personName} label="이름" required value={cName} onChange={(e) => setCName(e.target.value)} />
           {isAdmin && (
           <Select
             label="소속"
@@ -459,13 +458,17 @@ export default function UsersPage() {
             options={[{ value: '', label: '선택' }, ...companies.map((c) => ({ value: String(c.id), label: c.name }))]}
           />
           )}
-          <Select
-            label="계정 유형"
-            required
-            value={cAccountType}
-            onChange={(e) => setCAccountType(e.target.value as AccountType)}
-            options={cCompanyId === ADMIN_COMPANY_ID ? ADMIN_TYPE_OPTIONS : COMPANY_TYPE_OPTIONS}
-          />
+          {/* 이름 옆에 계정 유형 — 회원 수정 팝업과 같은 자리(2026-12-14 사용자). 플랫폼 관리자는 소속을 먼저 고른다(소속이 계정 유형의 선택지를 정한다) */}
+          <div className="grid grid-cols-2 gap-3">
+            <Input maxLength={LIMIT.personName} label="이름" required value={cName} onChange={(e) => setCName(e.target.value)} />
+            <Select
+              label="계정 유형"
+              required
+              value={cAccountType}
+              onChange={(e) => setCAccountType(e.target.value as AccountType)}
+              options={cCompanyId === ADMIN_COMPANY_ID ? ADMIN_TYPE_OPTIONS : COMPANY_TYPE_OPTIONS}
+            />
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <Input maxLength={LIMIT.phone} label="연락처" value={cPhone} onChange={(e) => setCPhone(formatPhone(e.target.value))} placeholder="010-0000-0000" />
             <Input maxLength={LIMIT.department} label="부서" value={cDept} onChange={(e) => setCDept(e.target.value)} />
