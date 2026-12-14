@@ -294,7 +294,7 @@ export default function UsersPage() {
             <Button
               size="sm"
               onClick={() => {
-                // 기업 관리자는 자기 기업의 기업 회원만 등록한다 — 소속 · 계정 유형을 고르지 않는다
+                // 기업 관리자는 자기 기업의 회원만 등록한다 — 소속은 고르지 않고, 계정 유형(기업 회원 / 기업 관리자)은 수정처럼 고른다(2026-12-14 사용자). 처음 값은 기업 회원
                 if (!isAdmin) {
                   setCCompanyId(String(me?.companyId ?? ''));
                   setCAccountType('COMPANY_MEMBER');
@@ -445,7 +445,6 @@ export default function UsersPage() {
           </div>
           <Input maxLength={LIMIT.personName} label="이름" required value={cName} onChange={(e) => setCName(e.target.value)} />
           {isAdmin && (
-          <>
           <Select
             label="소속"
             required
@@ -459,6 +458,7 @@ export default function UsersPage() {
             }}
             options={[{ value: '', label: '선택' }, ...companies.map((c) => ({ value: String(c.id), label: c.name }))]}
           />
+          )}
           <Select
             label="계정 유형"
             required
@@ -466,8 +466,6 @@ export default function UsersPage() {
             onChange={(e) => setCAccountType(e.target.value as AccountType)}
             options={cCompanyId === ADMIN_COMPANY_ID ? ADMIN_TYPE_OPTIONS : COMPANY_TYPE_OPTIONS}
           />
-          </>
-          )}
           <div className="grid grid-cols-2 gap-3">
             <Input maxLength={LIMIT.phone} label="연락처" value={cPhone} onChange={(e) => setCPhone(formatPhone(e.target.value))} placeholder="010-0000-0000" />
             <Input maxLength={LIMIT.department} label="부서" value={cDept} onChange={(e) => setCDept(e.target.value)} />
