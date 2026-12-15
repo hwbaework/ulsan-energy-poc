@@ -508,6 +508,8 @@ export function GhgFactorSettings({ readOnly = false }: { readOnly?: boolean } =
     readOnly ? { className: cn(TABLE_ROW, 'cursor-pointer hover:bg-white/[0.03]'), onClick: () => setViewId(f.id) } : { className: TABLE_ROW };
   // 등록 · 등록 취소 뒤 팝업 칸을 저장된 최근 값으로 다시 채우려고 저장할 때마다 올린다(팝업 key)
   const [saveNo, setSaveNo] = useState(0);
+  // 방금 [등록]한 연도 — 팝업이 다시 채워질 때 그 연도에 머문다(예전 연도를 고쳐도 최근 연도로 돌아가지 않게, 2026-12-15 사용자)
+  const [keepAsOf, setKeepAsOf] = useState<string | null>(null);
   // 계수 추가 — 연료 · 열 표면 고정연소 / 이동연소, 전기 표면 외부 전기
   const [adding, setAdding] = useState<string[] | null>(null);
   const editing = factors.find((f) => f.id === editId);
@@ -517,7 +519,7 @@ export function GhgFactorSettings({ readOnly = false }: { readOnly?: boolean } =
   const changeBtn = (f: GhgFactor) =>
     readOnly ? null : (
     <td className={cn(TABLE_TD, 'w-[96px] whitespace-nowrap px-3 text-right')}>
-      <Button size="sm" variant="secondary" className="whitespace-nowrap" onClick={() => setEditId(f.id)}>
+      <Button size="sm" variant="secondary" className="whitespace-nowrap" onClick={() => { setKeepAsOf(null); setEditId(f.id); }}>
         <Pencil size={13} className="mr-1" /> 변경
       </Button>
     </td>
@@ -627,9 +629,11 @@ export function GhgFactorSettings({ readOnly = false }: { readOnly?: boolean } =
           key={`${editing.id}:${saveNo}`}
           factor={editing}
           pending={pending}
-          onSave={async (next, keepOpen) => {
+          initAsOf={keepAsOf}
+          onSave={async (next, keepOpen, asOf) => {
             const ok = await saveList(factors.map((f) => (f.id === editing.id ? next : f)), next);
-            // 저장(새 값 다시 읽기)이 끝난 뒤 팝업 칸을 저장된 최근 값으로
+            // 저장(새 값 다시 읽기)이 끝난 뒤 팝업 칸을 저장된 값으로 — 등록한 연도에 머물고, 등록 취소 뒤에는 최근 연도
+            if (ok) setKeepAsOf(asOf ?? null);
             if (ok) setSaveNo((n) => n + 1);
             if (ok && !keepOpen) setEditId(null);
           }}
@@ -659,24 +663,31 @@ export function GhgFactorSettings({ readOnly = false }: { readOnly?: boolean } =
 function GhgFactorModal({
   factor,
   pending,
+  initAsOf,
   onSave,
   onDelete,
   onClose,
 }: {
   factor: GhgFactor;
   pending: boolean;
-  onSave: (next: GhgFactor, keepOpen?: boolean) => void;
+  /** 처음 고를 연도 — 방금 등록한 연도(없으면 최근 연도) */
+  initAsOf?: string | null;
+  onSave: (next: GhgFactor, keepOpen?: boolean, asOf?: string) => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
   const versions = versionsOf(factor);
-  const [page, setPage] = useState(0);
+  const init = versions.find((v) => v.asOf === initAsOf);
+  // 그 연도 줄이 있는 쪽으로 — 목록이 여러 쪽일 때도 고른 줄이 보이게
+  const [page, setPage] = useState(init ? Math.floor(versions.indexOf(init) / LIST_PAGE) : 0);
   const pages = Math.max(1, Math.ceil(versions.length / LIST_PAGE));
   const pageNow = Math.min(page, pages - 1);
-  const [info, setInfo] = useState<GhgInfo>(infoOf(factor));
-  const [nums, setNums] = useState<NumDraft>(toNums(factor));
-  const [basis, setBasis] = useState(factor.basis);
-  const [asOf, setAsOf] = useState(factor.asOf ?? '');
+  const [info, setInfo] = useState<GhgInfo>(
+    init ? { ...infoOf(factor), category: init.category ?? factor.category, fuel: init.fuel ?? factor.fuel, unit: init.unit ?? factor.unit } : infoOf(factor),
+  );
+  const [nums, setNums] = useState<NumDraft>(toNums(init ?? factor));
+  const [basis, setBasis] = useState(init?.basis ?? factor.basis);
+  const [asOf, setAsOf] = useState(init?.asOf ?? factor.asOf ?? '');
   const [delAsk, setDelAsk] = useState(false);
   const [cancelAsOf, setCancelAsOf] = useState<string | null>(null);
   const category = info.category.trim() || factor.category;
@@ -737,6 +748,7 @@ function GhgFactorModal({
                   { ...trimInfo(info), ...values, asOf, basis: basis.trim() },
                 ]),
                 true,
+                asOf,
               )
             }
           >
