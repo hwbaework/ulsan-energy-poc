@@ -286,7 +286,8 @@ function Co2YearModal({
           </thead>
           <tbody>
             {registered.slice(pageNow * LIST_PAGE, pageNow * LIST_PAGE + LIST_PAGE).map((y) => (
-              <tr key={y} className={TABLE_ROW}>
+              // 줄을 누르면 그 연도를 고른다 — 위 칸에 그 값 · 출처가 채워지고, 고쳐서 [등록]하면 그 연도가 고쳐진다(2026-12-15 사용자)
+              <tr key={y} className={cn(TABLE_ROW, 'cursor-pointer', y === year ? '!bg-primary/10' : 'hover:bg-white/[0.03]')} onClick={() => pick(y)}>
                 <td className={cn(TABLE_TD, 'font-semibold text-white')}>{y}</td>
                 <td className={cn(TABLE_TD, 'text-white')}>{byYear[y]}</td>
                 <td className={cn(TABLE_TD, 'max-w-[320px] truncate')} title={sources[y]}>
@@ -299,7 +300,10 @@ function Co2YearModal({
                     variant="secondary"
                     className="whitespace-nowrap"
                     disabled={pending || registered.length <= 1}
-                    onClick={() => setCancelYear(y)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCancelYear(y);
+                    }}
                   >
                     <Trash2 size={13} className="mr-1" /> 등록 취소
                   </Button>
@@ -760,7 +764,8 @@ function GhgFactorModal({
             </thead>
             <tbody>
               {versions.slice(pageNow * LIST_PAGE, pageNow * LIST_PAGE + LIST_PAGE).map((v) => (
-                <tr key={v.asOf} className={TABLE_ROW}>
+                // 줄을 누르면 그 연도를 고른다 — 위 칸에 그 연도 값이 채워지고, 고쳐서 [등록]하면 그 연도가 고쳐진다(2026-12-15 사용자)
+                <tr key={v.asOf} className={cn(TABLE_ROW, 'cursor-pointer', v.asOf === asOf ? '!bg-primary/10' : 'hover:bg-white/[0.03]')} onClick={() => pickAsOf(v.asOf)}>
                   <td className={cn(TABLE_TD, 'px-3 font-semibold text-white')}>{v.asOf || '-'}</td>
                   <td className={cn(TABLE_TD, 'px-3')}>{labelOf(v.category ?? factor.category)}</td>
                   <td className={cn(TABLE_TD, 'px-3 text-white')}>{v.fuel ?? factor.fuel}</td>
@@ -775,7 +780,7 @@ function GhgFactorModal({
                   </td>
                   <td className={cn(TABLE_TD, 'w-[120px] px-3 text-right')}>
                     {/* 마지막 하나는 남긴다 — 표에 보일 값이 없어진다 */}
-                    <Button size="sm" variant="secondary" className="whitespace-nowrap" disabled={pending || versions.length <= 1} onClick={() => setCancelAsOf(v.asOf)}>
+                    <Button size="sm" variant="secondary" className="whitespace-nowrap" disabled={pending || versions.length <= 1} onClick={(e) => { e.stopPropagation(); setCancelAsOf(v.asOf); }}>
                       <Trash2 size={13} className="mr-1" /> 등록 취소
                     </Button>
                   </td>
