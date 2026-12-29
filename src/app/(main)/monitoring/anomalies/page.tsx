@@ -6,12 +6,14 @@ import { Search } from 'lucide-react';
 import { Pagination } from '@/components/ui/Pagination/Pagination';
 import { Select } from '@/components/ui/Select';
 import { Input } from '@/components/ui/Input';
+import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { DataTable, type Column } from '@/components/features/DataList';
 import { SectionCard, StatCard, StatsGrid } from '@/components/features';
 
 import { Breadcrumb } from '@/components/layout/Breadcrumb';
 import { StatusPill } from '@/components/ui/Design';
-import { CONTRACT_KIND, CONTRACT_KIND_LABEL, CONTRACT_KIND_ORDER, SENSOR_STOP, anomalyRowStateOf, contractKindsOf, isAnomaly } from '@/lib/design';
+import { ANOMALY_STATE_GUIDE, CONTRACT_KIND, CONTRACT_KIND_LABEL, CONTRACT_KIND_ORDER, SENSOR_STOP, anomalyRowStateOf, contractKindsOf, isAnomaly } from '@/lib/design';
 import { useDxLatestAll } from '@/hooks/control/useDx';
 import { dxSensorLabel, dxSensorsOf, isDxTarget, isStale, type DxLatest } from '@/lib/dx';
 import { getPersona } from '@/lib/persona';
@@ -57,6 +59,7 @@ export default function AnomaliesPage() {
   const [status, setStatus] = useState('all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
+  const [guideOpen, setGuideOpen] = useState(false);
   // 관리자는 전체를 한 번에, 발전사업자 · 전기사용자는 계약 유형(자가소비 / PPA)을 골라서 본다 — 계약마다 주체가 다르다
   const isAdmin = getPersona(useAuthStore((st) => st.user)) === 'admin';
   const [kindTab, setKindTab] = useState<PlantContractKind>('SELF_CONSUMPTION');
@@ -282,6 +285,7 @@ export default function AnomaliesPage() {
         actions={
           /* /guide 표기 규칙: 필터 → 검색 */
           <div className="flex items-center gap-3">
+            <Button variant="secondary" onClick={() => setGuideOpen(true)}>상태 값 보기</Button>
             <div className="w-32">
               <Select options={statusOptions} value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }} />
             </div>
@@ -319,6 +323,25 @@ export default function AnomaliesPage() {
       </SectionCard>
 
       <PlantCommStatusTable plants={myPlants} issues={siteIssues} kind={pickKind ? kindTab : undefined} />
+
+      {/* 상태 칸에 어떤 값이 있고 무슨 뜻인지 — 필터는 지금 데이터에 있는 값만 보여 주므로 전체는 여기서 본다(2026-12-29 사용자) */}
+      <Modal open={guideOpen} onClose={() => setGuideOpen(false)} title="상태 값" size="md">
+        <div className="space-y-5">
+          {ANOMALY_STATE_GUIDE.map((g) => (
+            <section key={g.title}>
+              <h3 className="mb-2 text-sm font-semibold text-white">{g.title}</h3>
+              <dl className="divide-y divide-white/[0.06] rounded-lg ring-1 ring-white/[0.06]">
+                {g.items.map(({ spec, desc }) => (
+                  <div key={spec.label} className="flex items-center gap-4 px-4 py-2.5">
+                    <dt className="w-24 shrink-0"><StatusPill tone={spec.tone} label={spec.label} /></dt>
+                    <dd className="text-sm text-slate-300">{desc}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      </Modal>
     </div>
   );
 }

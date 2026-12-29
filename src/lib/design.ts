@@ -189,6 +189,29 @@ export const RESOLVED_STATE: PillSpec & { code: string } = { code: 'RESOLVED', l
 export const anomalyRowStateOf = (r: { severity: string; status: string; resolveRow?: boolean }) =>
   r.resolveRow ? RESOLVED_STATE : anomalyStateOf(r.severity, r.status);
 
+/** 이상감지 관리 › [상태 값 보기] 팝업 — 두 표의 상태 칸에 나올 수 있는 값 전부와 뜻(2026-12-29 사용자).
+ *  라벨 · 색은 위 정의에서 가져온다. 조건은 notification-catalog.ts 통합관제 줄과 같은 근거 — 상태를 더하거나 바꾸면 여기도 고친다 */
+export const ANOMALY_STATE_GUIDE: { title: string; items: { spec: PillSpec; desc: string }[] }[] = [
+  {
+    title: '이상 감지 목록',
+    items: [
+      { spec: anomalyStateOf('normal', 'POWER_OFF'), desc: 'RTU 전원이 꺼짐' },
+      { spec: anomalyStateOf('normal', 'COMM_ERROR'), desc: 'RTU 또는 인버터의 통신이 끊김' },
+      { spec: anomalyStateOf('normal', SENSOR_STOP), desc: '예지보전 센서 값이 5분 넘게 들어오지 않음' },
+      { spec: gradeOf('danger'), desc: '전기안전지수 등급이 위험' },
+      { spec: gradeOf('warning'), desc: '전기안전지수 등급이 경고' },
+      { spec: RESOLVED_STATE, desc: '발생했던 이상이 풀림' },
+    ],
+  },
+  {
+    title: '전체 상태',
+    items: [
+      { spec: siteStatusOf('ANOMALY'), desc: '아직 풀리지 않은 이상이 하나라도 있음' },
+      { spec: siteStatusOf('NORMAL'), desc: '풀리지 않은 이상이 없음' },
+    ],
+  },
+];
+
 /* ── 아이콘을 쓰는 지표 ────────────────────────────────── */
 /**
  * 규칙: 숫자 KPI 카드(현재 출력·발전량·설비 용량·금액 …)에는 아이콘을 붙이지 않는다.
