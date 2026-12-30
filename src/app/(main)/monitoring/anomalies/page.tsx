@@ -2,11 +2,10 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search } from 'lucide-react';
+import { Info, Search } from 'lucide-react';
 import { Pagination } from '@/components/ui/Pagination/Pagination';
 import { Select } from '@/components/ui/Select';
 import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { DataTable, type Column } from '@/components/features/DataList';
 import { SectionCard, StatCard, StatsGrid } from '@/components/features';
@@ -256,7 +255,19 @@ export default function AnomaliesPage() {
       {/* 제목 줄 오른쪽 끝 — 계약 유형이 둘인 발전사업자 · 전기사용자는 자가소비 / PPA 를 골라서 본다 */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5">
-          <h1 className="text-xl font-bold text-white">이상감지 관리</h1>
+          <div className="flex items-center gap-1">
+            <h1 className="text-xl font-bold text-white">이상감지 관리</h1>
+            {/* 상태 값 팝업 — 버튼이 아니라 제목 옆 아이콘으로(2026-12-29 사용자) */}
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              aria-label="상태 값 보기"
+              title="상태 값 보기"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+            >
+              <Info size={18} />
+            </button>
+          </div>
           {/* 지금 보는 계약 유형 — 색이 아니라 글자로(design.ts 규칙) */}
           {!isAdmin && myKinds.length > 0 && (
             <span className="rounded-md bg-white/[0.08] px-2.5 py-1 text-sm font-semibold text-white ring-1 ring-white/[0.16]">
@@ -285,7 +296,6 @@ export default function AnomaliesPage() {
         actions={
           /* /guide 표기 규칙: 필터 → 검색 */
           <div className="flex items-center gap-3">
-            <Button variant="secondary" onClick={() => setGuideOpen(true)}>상태 값 보기</Button>
             <div className="w-32">
               <Select options={statusOptions} value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }} />
             </div>

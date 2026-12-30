@@ -189,7 +189,7 @@ export const RESOLVED_STATE: PillSpec & { code: string } = { code: 'RESOLVED', l
 export const anomalyRowStateOf = (r: { severity: string; status: string; resolveRow?: boolean }) =>
   r.resolveRow ? RESOLVED_STATE : anomalyStateOf(r.severity, r.status);
 
-/** 이상감지 관리 › [상태 값 보기] 팝업 — 두 표의 상태 칸에 나올 수 있는 값 전부와 뜻(2026-12-29 사용자).
+/** 이상감지 관리 › 제목 옆 아이콘 › 상태 값 팝업 — 두 표의 상태 칸에 나올 수 있는 값 전부와 뜻(2026-12-29 사용자).
  *  라벨 · 색은 위 정의에서 가져온다. 조건은 notification-catalog.ts 통합관제 줄과 같은 근거 — 상태를 더하거나 바꾸면 여기도 고친다 */
 export const ANOMALY_STATE_GUIDE: { title: string; items: { spec: PillSpec; desc: string }[] }[] = [
   {
